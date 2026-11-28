@@ -15,6 +15,7 @@ import { checkGenerationRateLimit } from "../../middleware/rate-limiter.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { scrubDocument } from "../../scrubber.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
+import { mintSignedEntryLink } from "../shared/entry_links.js";
 
 export const GENERATE_PROGRAM_DESCRIPTION =
   "Starts a background build of a personalized training program in Pelaris from the athlete's saved profile. " +
@@ -152,10 +153,13 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
         }
 
         const res = bridged.result as Record<string, unknown>;
-        const scrubbed = scrubDocument(res);
+        const withLink = res.status === "queued" || res.status === "already_running";
+        const link = withLink ? await mintSignedEntryLink("train", claims) : undefined;
+        const scrubbed = scrubDocument(link ? { ...res, link } : res);
         log(true, undefined, { reply_status: typeof res.status === "string" ? res.status : "unknown" });
         return {
-          content: [{ type: "text" as const, text: describeGenerateProgramResult(scrubbed) }],
+          content: [{ type: "text" as const, text: describeGenerateProgramResult(scrubbed) + (link ? `
+${link}` : "") }],
           structuredContent: scrubbed,
         };
       } catch (error) {

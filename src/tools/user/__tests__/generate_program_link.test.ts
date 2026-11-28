@@ -15,6 +15,8 @@ import { registerGetProgramStatus, type ProgramStatusDeps } from "../get_program
 import { runWithAuth } from "../../../request-context.js";
 import { TEST_CLAIMS, captureLogs, hasDash, openToolSession } from "./mcp_harness.js";
 
+const LINK_TRAIN = "https://coach.pelaris.io/start/train";
+
 const STATUS_CASES: Array<{ result: Record<string, unknown>; text: RegExp }> = [
   { result: { started: true, status: "queued", jobId: "j1", draft: true, replacesQueueIds: [], message: "m" }, text: /ready to review in Pelaris/ },
   { result: { started: true, status: "queued", jobId: "j1", draft: false, replacesQueueIds: [], message: "m" }, text: /become your plan/ },
@@ -46,6 +48,9 @@ test("every server status maps to its text and structured content", async () => 
       assert.notEqual(raw.isError, true);
       assert.match(raw.content[0].text, text);
       assert.equal(raw.structuredContent?.status, result.status);
+      const hasLink = result.status === "queued" || result.status === "already_running";
+      assert.equal(raw.structuredContent?.link, hasLink ? LINK_TRAIN : undefined);
+      assert.equal(raw.content[0].text.endsWith(LINK_TRAIN), hasLink);
     } finally {
       await session.close();
     }
