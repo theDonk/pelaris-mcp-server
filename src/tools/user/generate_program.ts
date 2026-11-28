@@ -19,7 +19,8 @@ import { mintSignedEntryLink } from "../shared/entry_links.js";
 
 export const GENERATE_PROGRAM_DESCRIPTION =
   "Starts a background build of a personalized training program in Pelaris from the athlete's saved profile. " +
-  "A new build is added as a draft to review in the Pelaris app unless the athlete has no running plan.";
+  "A new build is added as a draft to review in the Pelaris app unless the athlete has no running plan. " +
+  "Returns the build's status and a link to it in Pelaris.";
 
 export const GENERATE_PROGRAM_INPUT = {
   replaceExisting: z
