@@ -92,7 +92,7 @@ export function registerAddInjury(server: McpServer): void {
           .optional()
           .describe("When the injury occurred (YYYY-MM-DD)"),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false, title: "Record Injury" },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false, title: "Record Injury" },
     },
     async (params) => {
       const requestId = generateRequestId();

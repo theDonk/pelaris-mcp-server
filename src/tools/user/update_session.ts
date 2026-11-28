@@ -135,7 +135,7 @@ export function registerUpdateSession(server: McpServer): void {
           .optional()
           .describe("AI coach observation or note about this session"),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true, title: "Update Session" },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: true, title: "Update Session" },
     },
     async (params) => {
       const requestId = generateRequestId();
