@@ -231,7 +231,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
           };
         }
 
-        const { updates, updatedFields } = buildDirectProfileUpdates(params);
+        const { updatedFields } = buildDirectProfileUpdates(params);
 
         // Validate at least one field provided
         const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities;

@@ -47,14 +47,15 @@ test("new server instruction prose and tool descriptions contain no em/en dashes
   assert.doesNotMatch(text, /wayfinder|moonshot/i);
 });
 
-test("complete_intake points to starting program builds via generate_program", () => {
+test("complete_intake description is neutral and has no dashes", () => {
   let description = "";
   registerCompleteIntake({
     registerTool: (_name: string, config: { description?: string }) => {
       description = config.description ?? "";
     },
   } as never);
-  assert.ok(description.includes("generate_program to start building their program in Pelaris"));
+  assert.ok(description.length > 0);
+  assert.doesNotMatch(description, /generate_program/);
   assert.equal(hasDash(description), false);
 });
 

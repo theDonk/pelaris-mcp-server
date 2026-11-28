@@ -10,9 +10,7 @@
  * answers verbatim and refuses to silently complete when a blocking safety
  * answer (is_pregnant) is missing, returning a clarification the coach must ask.
  *
- * After this, the coach calls generate_program for the link that starts the person's program in
- * Pelaris (intake context now persisted). Programs are built in Pelaris, not in the chat (connector
- * rev 2.1, 22/10/2026).
+ * Programs are built in Pelaris, not in the chat (connector rev 2.1, 22/10/2026).
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -64,16 +62,78 @@ export function shapeCompleteIntakeResult(
   return projected;
 }
 
+export const COMPLETE_INTAKE_DESCRIPTION =
+  "Saves the athlete's intake answers to their Pelaris profile. Returns what still needs answering when a required safety answer is missing.";
+
+const yesNo = z.union([z.enum(["yes", "no"]), z.boolean()]);
+
+/**
+ * The intake answers the server reads, with typed keys. Unknown keys are still accepted
+ * (passthrough) because older assistants send free-form keys; the server ignores what it
+ * does not read. is_pregnant and has_injuries are the two safety answers: when either is
+ * absent the server replies with a clarification, never a silent "no".
+ */
+export const intakeAnswersSchema = z
+  .object({
+    is_pregnant: yesNo.optional().describe("Safety answer: is the athlete pregnant (yes or no). Needed before intake can complete."),
+    pregnancy_trimester: z.string().max(40).optional().describe("Trimester, when is_pregnant is yes."),
+    has_injuries: yesNo.optional().describe("Safety answer: does the athlete have injuries (yes or no). Needed before intake can complete."),
+    injury_areas: z
+      .array(z.enum(["knee", "shoulder", "lower_back", "ankle_foot", "hip", "other"]))
+      .optional()
+      .describe("Where the injuries are, when has_injuries is yes."),
+    goal_picks: z
+      .array(z.enum(["get_stronger", "race_event", "build_fitness", "move_feel_better"]))
+      .optional()
+      .describe("The athlete's main goals."),
+    activities: z
+      .array(
+        z.object({
+          id: z.enum([
+            "strength", "run", "ride", "swim", "sport", "hyrox", "crossfit", "yoga", "pilates",
+            "rowing", "hiking", "walking", "boxing", "climbing", "other",
+          ]),
+          state: z.enum(["active", "used_to", "interested"]).describe("Doing it now, did it before, or wants to try it."),
+          sessions_per_week: z.number().min(0).max(21).optional(),
+          minutes_per_session: z.number().min(5).max(360).optional(),
+        }),
+      )
+      .optional()
+      .describe("Activities the athlete does, used to do, or is interested in."),
+    training_environment: z.enum(["gym", "home", "outdoor", "pool", "mixed"]).optional().describe("Where they train."),
+    equipment: z.array(z.string()).optional().describe("Equipment available to them."),
+    preferred_day_parts: z
+      .record(z.array(z.enum(["morning", "evening"])))
+      .optional()
+      .describe("Day name to the parts of that day they can train, e.g. { monday: ['morning'] }."),
+    sessions_per_week: z.number().optional().describe("Sessions per week they want."),
+    event_name: z.string().optional().describe("Name of a target event."),
+    event_distance: z.string().optional().describe("Distance of a target event."),
+    event_date: z.string().optional().describe("Date of a target event, YYYY-MM-DD."),
+    event_target_value: z.number().optional().describe("Target result for the event, e.g. a finish time in minutes."),
+    experience_level: z.string().optional().describe("Training experience level."),
+    preferred_units: z.string().optional().describe("Preferred units, metric or imperial."),
+    birth_year: z.number().optional().describe("Four-digit birth year."),
+    gender: z.string().optional().describe("Gender, as the athlete states it."),
+    north_star_raw: z.string().optional().describe("Free text: what they want most, in their words."),
+    current_training_raw: z.string().optional().describe("Free text: what they do now."),
+    injury_notes_raw: z.string().optional().describe("Free text: injury details."),
+    open_context_raw: z.string().optional().describe("Free text: anything else they said."),
+    // Earlier shorthand keys, still accepted.
+    injuries: z.unknown().optional().describe("Older shorthand for has_injuries and injury_areas."),
+    goal: z.unknown().optional().describe("Older shorthand for goal_picks."),
+    experience: z.unknown().optional().describe("Older shorthand for experience_level."),
+  })
+  .passthrough();
+
 export function registerCompleteIntake(server: McpServer): void {
   server.registerTool(
     "complete_intake",
     {
       title: "Complete Intake",
-      description: "Complete and save the athlete's intake so Pelaris can build their program. If a required safety field (e.g. pregnancy) is missing, the response indicates what still needs to be answered. After this, call generate_program to start building their program in Pelaris.",
+      description: COMPLETE_INTAKE_DESCRIPTION,
       inputSchema: {
-        answers: z.record(z.unknown()).describe(
-          "Structured intake answers gathered from the athlete using canonical keys where known (is_pregnant, has_injuries, injury_areas, experience_level, training_environment, equipment, preferred_units, sessions_per_week, birth_year, gender); shorthand aliases (injuries, goal, experience) are accepted. Safety fields are read verbatim.",
-        ),
+        answers: intakeAnswersSchema.describe("Structured intake answers gathered from the athlete. Unknown extra keys are accepted."),
         freeText: z.record(z.unknown()).optional().describe("Optional free-text fields, e.g. { north_star_raw: '...' }"),
         projection: z.record(z.unknown()).optional().describe(
           "Optional quality projection you standardised (intakeSummary, detectedMethodologyId, recommendedDurationWeeks, goals, a non-safety trainingContextProjection). Safety fields here are ignored; the answers are authoritative.",

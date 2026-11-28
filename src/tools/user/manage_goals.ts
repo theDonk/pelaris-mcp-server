@@ -10,16 +10,15 @@
  * still call manage_goals{action:"list"} must keep working for ≥1 release.
  */
 
-import crypto from "crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { profileSubcollection } from "../../firestore-client.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
 import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { listGoalsResult } from "./list_goals.js";
+import { callCoreBridge } from "../shared/bridge_client.js";
 
 const VALID_ACTIONS = ["create", "update", "complete", "list"] as const;
 const VALID_SOURCES = ["intake", "coach", "manual"] as const;
@@ -150,7 +149,32 @@ export function registerManageGoals(server: McpServer): void {
         }
 
         const profileId = claims.profile_id;
-        const goalsCol = profileSubcollection(profileId, "goals");
+
+        // Goal writes go through the core bridge (update_athlete, type "goal") so the
+        // server's precedence and confirmation rules apply; nothing here writes Firestore.
+        type GoalBridgeReply =
+          | { fail: { content: Array<{ type: "text"; text: string }>; isError: true }; data?: undefined }
+          | { fail?: undefined; data: Record<string, unknown> };
+        const bridgeGoal = async (input: Record<string, unknown>): Promise<GoalBridgeReply> => {
+          const bridged = await callCoreBridge("update_athlete", profileId, { type: "goal", ...input });
+          if (!bridged.ok || bridged.result == null) {
+            logToolCall({
+              requestId,
+              tool: "manage_goals",
+              userPseudonym: claims.sub,
+              latencyMs: Date.now() - start,
+              success: false,
+              error: bridged.error ?? "bridge_failed",
+            });
+            return {
+              fail: {
+                content: [{ type: "text" as const, text: `Error: ${bridged.error ?? "unknown error"}` }],
+                isError: true as const,
+              },
+            };
+          }
+          return { data: bridged.result as Record<string, unknown> };
+        };
 
         // ── LIST (DEPRECATED ALIAS) ───────────────────────────────
         // Delegates to the shared listGoalsResult that also backs the dedicated
@@ -182,34 +206,21 @@ export function registerManageGoals(server: McpServer): void {
             };
           }
 
-          const goalId = crypto.randomUUID();
-          const now = new Date().toISOString();
-
-          const goalData: Record<string, unknown> = {
-            id: goalId,
-            description: params.name,
-            is_completed: false,
-            date_created: now,
-            target_date: params.targetDate || null,
-            // Empty array, not null — matches the core update_athlete goal
-            // shape and the Dart model default. Write-time linking over MCP
-            // is deferred: id validation needs the server-side catalogue
-            // resolver, and the public repo must not read the benchmarks
-            // collection directly (security gate).
-            linked_benchmark_ids: [],
+          const created = await bridgeGoal({
+            action: "create",
+            name: params.name,
+            targetDate: params.targetDate,
+            targetValue: params.targetValue,
+            targetMetric: params.targetMetric,
+            targetDirection: params.targetDirection,
             source: params.source || "manual",
-          };
-
-          // Optional fields
-          if (params.targetValue != null) goalData.target_value = params.targetValue;
-          if (params.targetMetric) goalData.target_metric = params.targetMetric;
-          if (params.targetDirection) goalData.target_direction = params.targetDirection;
-          if (params.eventName) goalData.event_name = params.eventName;
-          if (params.eventDate) goalData.event_date = params.eventDate;
-          if (params.eventDistance) goalData.event_distance = params.eventDistance;
-          if (params.eventLocation) goalData.event_location = params.eventLocation;
-
-          await goalsCol.doc(goalId).set(goalData);
+            eventName: params.eventName,
+            eventDate: params.eventDate,
+            eventDistance: params.eventDistance,
+            eventLocation: params.eventLocation,
+          });
+          if (created.fail) return created.fail;
+          const goalId = created.data.goalId;
 
           const result = scrubDocument({
             goalId,
@@ -242,25 +253,16 @@ export function registerManageGoals(server: McpServer): void {
             };
           }
 
-          const docRef = goalsCol.doc(params.goalId);
-          const existingDoc = await docRef.get();
-          if (!existingDoc.exists) {
-            return {
-              content: [{ type: "text" as const, text: `Error: Goal "${params.goalId}" not found` }],
-              isError: true,
-            };
-          }
-
           const updates: Record<string, unknown> = {};
-          if (params.name) updates.description = params.name;
-          if (params.targetDate) updates.target_date = params.targetDate;
-          if (params.targetValue != null) updates.target_value = params.targetValue;
-          if (params.targetMetric) updates.target_metric = params.targetMetric;
-          if (params.targetDirection) updates.target_direction = params.targetDirection;
-          if (params.eventName) updates.event_name = params.eventName;
-          if (params.eventDate) updates.event_date = params.eventDate;
-          if (params.eventDistance) updates.event_distance = params.eventDistance;
-          if (params.eventLocation) updates.event_location = params.eventLocation;
+          if (params.name) updates.name = params.name;
+          if (params.targetDate) updates.targetDate = params.targetDate;
+          if (params.targetValue != null) updates.targetValue = params.targetValue;
+          if (params.targetMetric) updates.targetMetric = params.targetMetric;
+          if (params.targetDirection) updates.targetDirection = params.targetDirection;
+          if (params.eventName) updates.eventName = params.eventName;
+          if (params.eventDate) updates.eventDate = params.eventDate;
+          if (params.eventDistance) updates.eventDistance = params.eventDistance;
+          if (params.eventLocation) updates.eventLocation = params.eventLocation;
 
           if (Object.keys(updates).length === 0) {
             return {
@@ -269,13 +271,14 @@ export function registerManageGoals(server: McpServer): void {
             };
           }
 
-          await docRef.update(updates);
+          const updated = await bridgeGoal({ action: "update", goalId: params.goalId, ...updates });
+          if (updated.fail) return updated.fail;
 
           const result = scrubDocument({
             goalId: params.goalId,
             action: "updated",
-            fieldsUpdated: Object.keys(updates),
-            message: `Goal "${params.goalId}" updated: ${Object.keys(updates).join(", ")}`,
+            fieldsUpdated: Array.isArray(updated.data.updatedFields) ? updated.data.updatedFields : Object.keys(updates),
+            message: `Goal "${params.goalId}" updated`,
           });
 
           logToolCall({
@@ -300,32 +303,20 @@ export function registerManageGoals(server: McpServer): void {
             };
           }
 
-          const docRef = goalsCol.doc(params.goalId);
-          const existingDoc = await docRef.get();
-          if (!existingDoc.exists) {
-            return {
-              content: [{ type: "text" as const, text: `Error: Goal "${params.goalId}" not found` }],
-              isError: true,
-            };
-          }
+          const completed = await bridgeGoal({
+            action: "complete",
+            goalId: params.goalId,
+            ...(params.actualValue != null ? { actualValue: params.actualValue } : {}),
+            ...(params.reflectionNotes ? { reflectionNotes: params.reflectionNotes } : {}),
+          });
+          if (completed.fail) return completed.fail;
 
-          const completionData: Record<string, unknown> = {
-            is_completed: true,
-            completed_at: new Date().toISOString(),
-          };
-          if (params.actualValue != null) completionData.actual_value = params.actualValue;
-          if (params.reflectionNotes) completionData.reflection_notes = params.reflectionNotes;
-
-          await docRef.update(completionData);
-
-          const goalData = existingDoc.data()!;
           const result = scrubDocument({
             goalId: params.goalId,
             action: "completed",
-            description: goalData.description,
             actualValue: params.actualValue ?? null,
             reflectionNotes: params.reflectionNotes ?? null,
-            message: `Goal completed: "${goalData.description}"`,
+            message: typeof completed.data.message === "string" ? completed.data.message : `Goal ${params.goalId} completed`,
           });
 
           logToolCall({
