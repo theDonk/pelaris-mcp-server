@@ -1,11 +1,10 @@
 /**
- * MCP Tool: generate_program (Wave 2 C1, 1.6.6)
+ * MCP Tool: generate_program
  * Scope: training:write
  *
- * Starts a background training program build via core_bridge ("start_program_build")
- * which enqueues a Cloud Task (never inline generation in the MCP request). Returns
- * the queued/in-flight status, jobId when active, and a signed Pelaris continuation
- * link so the athlete can inspect or adjust the build in Pelaris.
+ * Forwards a typed build request to the core bridge ("start_program_build") and returns the
+ * server's structured result plus one plain sentence per status for the athlete. The server
+ * decides whether a build starts and whether it lands as a draft or as the plan.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -16,53 +15,65 @@ import { checkGenerationRateLimit } from "../../middleware/rate-limiter.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { scrubDocument } from "../../scrubber.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
-import { mintSignedEntryLink, plainEntryLink, type HandoffRoute } from "../shared/entry_links.js";
-
-export type GenerateProgramState = "queued" | "already_running" | "needs_intake" | "quota_exceeded";
-
-export interface GenerateProgramReply {
-  state: GenerateProgramState;
-  jobId?: string;
-  link: string;
-  message: string;
-}
 
 export const GENERATE_PROGRAM_DESCRIPTION =
-  "Start building a personalized training program in Pelaris from the athlete's saved intake and profile. " +
-  "The build runs in the background so you can continue chatting, and returns a status plus a link to view " +
-  "or adjust the plan in Pelaris. Check progress with get_program_status.";
+  "Starts a background build of a personalized training program in Pelaris from the athlete's saved profile. " +
+  "A new build is added as a draft to review in the Pelaris app unless the athlete has no running plan.";
 
-export const GENERATE_PROGRAM_MESSAGES: Readonly<Record<GenerateProgramState, string>> = {
-  queued:
-    "Started building your training program in Pelaris. It runs in the background and usually finishes within " +
-    "a couple of minutes. Check get_program_status for progress or open this link in Pelaris.",
-  already_running:
-    "A training program build is already running in Pelaris. Check get_program_status in a moment or open " +
-    "this link in Pelaris.",
-  needs_intake:
-    "Before building a full program, Pelaris needs the athlete's intake answers (goal, experience level, " +
-    "training days, and any injuries or safety screening). Ask those questions here and save them with " +
-    "complete_intake, or share this link so they can finish intake inside Pelaris.",
-  quota_exceeded:
-    "The current Pelaris plan has reached its program creation limit. Open this link in Pelaris to review " +
-    "existing programs or upgrade options.",
+export const GENERATE_PROGRAM_INPUT = {
+  replaceExisting: z
+    .boolean()
+    .optional()
+    .describe("true only when the athlete has said they want their current plan replaced"),
+  goal: z.string().min(1).max(300).optional().describe("The athlete's primary training goal"),
+  sessionsPerWeek: z.number().int().min(1).max(21).optional().describe("Training sessions per week the athlete wants"),
+  durationWeeks: z.number().int().min(1).max(52).optional().describe("Program length in weeks"),
+  startDate: z.string().max(20).optional().describe("Preferred start date as YYYY-MM-DD"),
+  notes: z.string().max(1500).optional().describe("Extra constraints or preferences from the athlete"),
 };
 
-export function generateProgramRouteOf(state: GenerateProgramState): HandoffRoute {
-  return state === "needs_intake" ? "program" : "train";
+export const GenerateProgramRequestSchema = z.object(GENERATE_PROGRAM_INPUT).strict();
+export type GenerateProgramRequest = z.infer<typeof GenerateProgramRequestSchema>;
+
+export type GenerateProgramStatus = "queued" | "already_running" | "needs_details" | "quota_exceeded" | "not_started";
+
+const MISSING_WORDS: Record<string, string> = {
+  goal: "a goal",
+  training_days: "your training days",
+};
+
+function joinWords(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
-export function buildGenerateProgramReply(
-  state: GenerateProgramState,
-  link: string = plainEntryLink(generateProgramRouteOf(state)),
-  jobId?: string,
-): GenerateProgramReply {
-  return {
-    state,
-    ...(jobId ? { jobId } : {}),
-    link,
-    message: GENERATE_PROGRAM_MESSAGES[state],
-  };
+function str(v: unknown): string | undefined {
+  return typeof v === "string" && v.trim().length > 0 ? v : undefined;
+}
+
+/** One plain sentence per server status, written for the athlete. Never claims a draft is the active plan. */
+export function describeGenerateProgramResult(result: Record<string, unknown>): string {
+  const serverMessage = str(result.message);
+  switch (result.status) {
+    case "queued":
+      return result.draft === true
+        ? "Your program is being built. It will be ready to review in Pelaris."
+        : "Your program is being built and will become your plan in Pelaris.";
+    case "already_running":
+      return "A program is already being built for you in Pelaris.";
+    case "needs_details": {
+      const missing = Array.isArray(result.missing)
+        ? result.missing.map((m) => MISSING_WORDS[String(m)] ?? String(m).replace(/_/g, " "))
+        : [];
+      return missing.length > 0
+        ? `Pelaris needs ${joinWords(missing)} before it can build your program.`
+        : "Pelaris needs a few more details before it can build your program.";
+    }
+    case "quota_exceeded":
+      return serverMessage ?? "Your Pelaris plan has reached its program limit.";
+    default:
+      return serverMessage ?? "Your program was not started.";
+  }
 }
 
 export interface GenerateProgramDeps {
@@ -93,18 +104,7 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
     {
       title: "Build Training Program",
       description: GENERATE_PROGRAM_DESCRIPTION,
-      inputSchema: {
-        goal: z.string().min(1).max(300).optional().describe("Primary training goal override"),
-        durationWeeks: z.number().int().min(1).max(52).optional().describe("Requested program length in weeks"),
-        sessionsPerWeek: z.number().int().min(1).max(21).optional().describe("Requested weekly session count"),
-        startDate: z.string().max(20).optional().describe("Preferred ISO start date (YYYY-MM-DD)"),
-        notes: z.string().max(1500).optional().describe("Additional coaching notes or constraints"),
-        programType: z.string().max(80).optional().describe("Training focus/modality label"),
-        planRelation: z
-          .enum(["alongside", "replaces"])
-          .optional()
-          .describe("Whether this new plan runs alongside existing plans or replaces them"),
-      },
+      inputSchema: GENERATE_PROGRAM_INPUT,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -140,14 +140,10 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
           return errorResult(`Error: ${rateLimitError}`);
         }
 
-        const bridgeInput: Record<string, unknown> = { autoActivate: true };
-        if (params.goal !== undefined) bridgeInput.goal = params.goal;
-        if (params.durationWeeks !== undefined) bridgeInput.durationWeeks = params.durationWeeks;
-        if (params.sessionsPerWeek !== undefined) bridgeInput.sessionsPerWeek = params.sessionsPerWeek;
-        if (params.startDate !== undefined) bridgeInput.startDate = params.startDate;
-        if (params.notes !== undefined) bridgeInput.notes = params.notes;
-        if (params.programType !== undefined) bridgeInput.programType = params.programType;
-        if (params.planRelation !== undefined) bridgeInput.planRelation = params.planRelation;
+        const bridgeInput: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(params)) {
+          if (value !== undefined) bridgeInput[key] = value;
+        }
 
         const bridged = await deps.startBuild(claims.profile_id, bridgeInput);
         if (!bridged.ok || bridged.result == null) {
@@ -155,26 +151,13 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
           return errorResult(GENERATE_PROGRAM_ERRORS.tryAgain);
         }
 
-        const res = bridged.result as { status?: string; jobId?: string };
-        const rawStatus = res.status;
-        const state: GenerateProgramState =
-          rawStatus === "already_running"
-            ? "already_running"
-            : rawStatus === "needs_intake"
-              ? "needs_intake"
-              : rawStatus === "quota_exceeded"
-                ? "quota_exceeded"
-                : "queued";
-
-        const link = await mintSignedEntryLink(generateProgramRouteOf(state), claims);
-        const reply = buildGenerateProgramReply(
-          state,
-          link,
-          typeof res.jobId === "string" && res.jobId.length > 0 ? res.jobId : undefined,
-        );
-        const scrubbed = scrubDocument(reply as unknown as Record<string, unknown>);
-        log(true, undefined, { reply_state: reply.state });
-        return { content: [{ type: "text" as const, text: JSON.stringify(scrubbed, null, 2) }] };
+        const res = bridged.result as Record<string, unknown>;
+        const scrubbed = scrubDocument(res);
+        log(true, undefined, { reply_status: typeof res.status === "string" ? res.status : "unknown" });
+        return {
+          content: [{ type: "text" as const, text: describeGenerateProgramResult(scrubbed) }],
+          structuredContent: scrubbed,
+        };
       } catch (error) {
         log(false, "generate_program_failed", { error_name: error instanceof Error ? error.name : "unknown" });
         return errorResult(GENERATE_PROGRAM_ERRORS.tryAgain);

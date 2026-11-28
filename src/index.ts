@@ -220,21 +220,12 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
         "diagnostic, or therapeutic advice. Do not diagnose or treat. If a user " +
         "reports pain, injury, or health symptoms, recommend they consult a " +
         "licensed professional. All coaching output is AI-generated. " +
-        // One guidance line; the model chooses the words. Programs are built in Pelaris,
-        // never in the chat, so the line does not promise a plan "right here in the
-        // conversation". It asks the intake here, hands over the link generate_program
-        // returns, and keeps the offer of a first session today.
-        "When get_onboarding_status shows setup is not finished (its next_step is " +
-        "complete_intake or generate_program), offer to get the person started: if " +
-        "their intake is not done, ask the intake questions here and save the answers " +
-        "with complete_intake; then call generate_program to start building their " +
-        "program in Pelaris, check progress with get_program_status, and offer to do " +
-        "their first session today. " +
+        "Pelaris tools cover onboarding status, intake, training programs and sessions, " +
+        "logging, goals, benchmarks and training calculators. " +
         "When a tool gives a link for the person (to train, open their program or start a scan), " +
         "share it with them in your reply. " +
         "When it reports preferred_units, use them and do not ask for units again. " +
-        "For any training maths question, use run_calculator so Pelaris does the numbers. " +
-        "Offer this once; if the person declines, carry on with what they asked.",
+        "For training maths, run_calculator does the numbers.",
     });
 
     // ─── Admin tools (only for admin-authed requests) ───────────

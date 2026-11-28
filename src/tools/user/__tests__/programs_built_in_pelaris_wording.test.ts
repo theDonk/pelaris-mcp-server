@@ -1,5 +1,5 @@
 /**
- * Wave 2 C1 (1.6.6): Pin Pelaris MCP server instructions, tool descriptions, and
+ * Pin Pelaris MCP server instructions, tool descriptions, and
  * metadata for chat-initiated background program builds while preserving
  * medical/AI disclosures and zero internal codename leaks.
  */
@@ -24,11 +24,11 @@ function serverInstructions(): string {
   return [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("");
 }
 
-test("server instructions guide background generate_program + get_program_status polling", () => {
+test("server instructions no longer tell the assistant to build a program after intake", () => {
   const text = serverInstructions();
-  assert.ok(text.includes("complete_intake"));
-  assert.ok(text.includes("generate_program to start building their program in Pelaris"));
-  assert.ok(text.includes("get_program_status"));
+  assert.doesNotMatch(text, /generate_program/);
+  assert.doesNotMatch(text, /start building/i);
+  assert.doesNotMatch(text, /first session today/i);
 });
 
 test("connector-cert medical and AI disclosures remain intact", () => {
@@ -40,7 +40,7 @@ test("connector-cert medical and AI disclosures remain intact", () => {
 
 test("new server instruction prose and tool descriptions contain no em/en dashes or internal names", () => {
   const text = serverInstructions();
-  const added = text.slice(text.indexOf("When get_onboarding_status"));
+  const added = text.slice(text.indexOf("Pelaris tools cover"));
   assert.equal(hasDash(added), false);
   assert.equal(hasDash(GENERATE_PROGRAM_DESCRIPTION), false);
   assert.doesNotMatch(GENERATE_PROGRAM_DESCRIPTION, /wayfinder|moonshot/i);
