@@ -171,10 +171,6 @@ export function checkWriteRateLimit(userKey: string): string | null {
  * bucket). Program generation triggers live server-side AI inference, so it is a
  * denial-of-wallet surface and is limited well below ordinary writes
  * (Unified Uplift G3 C-3). Returns null if within limit, else an error message.
- *
- * NOT CALLED since connector rev 2.1: generate_program
- * builds nothing now, it answers with the Pelaris link. Kept, not deleted, with its bucket, for the
- * future ticket that lets the connector build programs again.
  */
 export function checkGenerationRateLimit(userKey: string): string | null {
   const now = Date.now();

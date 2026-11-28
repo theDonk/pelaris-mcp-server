@@ -24,12 +24,17 @@ const VALID_ACTIONS = ["get_current", "list_history"] as const;
 
 type Raw = Record<string, unknown>;
 
+const ACTIVE_BUILD_STATUSES = new Set(["pending", "streaming", "running", "building"]);
+const ACTIVE_BUILD_WINDOW_MS = 15 * 60 * 1000;
+
 /** The reads this tool makes, injectable for tests; production reads the person's own documents. */
 export interface ProgramStatusDeps {
   /** The programs the person's list marks running, with their profile. */
   activePrograms: (profileId: string) => Promise<{ profileData: Raw; queueDocs: FirebaseFirestore.DocumentSnapshot[] }>;
   /** Their latest programs, newest first, with their profile (for each program's entry in their list). */
   history: (profileId: string) => Promise<{ profileData: Raw; docs: FirebaseFirestore.QueryDocumentSnapshot[] }>;
+  /** Recent background build jobs (1.6.6 C1), optional so existing test mocks remain valid. */
+  activeBuilds?: (profileId: string) => Promise<FirebaseFirestore.QueryDocumentSnapshot[]>;
 }
 
 const DEFAULT_DEPS: ProgramStatusDeps = {
@@ -40,6 +45,13 @@ const DEFAULT_DEPS: ProgramStatusDeps = {
       profileSubcollection(profileId, "queues").orderBy("date_created", "desc").limit(20).get(),
     ]);
     return { profileData: (profileSnap.exists ? profileSnap.data() : {}) as Raw, docs: queuesSnap.docs };
+  },
+  activeBuilds: async (profileId) => {
+    const jobsSnap = await profileSubcollection(profileId, "generation_jobs")
+      .orderBy("createdAt", "desc")
+      .limit(5)
+      .get();
+    return jobsSnap.docs;
   },
 };
 
@@ -76,10 +88,27 @@ export function registerGetProgramStatus(server: McpServer, deps: ProgramStatusD
         const profileId = claims.profile_id;
 
         if (params.action === "get_current") {
-          // Use profile.active_queues as source of truth
-          const { profileData, queueDocs } = await deps.activePrograms(profileId);
+          // Use profile.active_queues as source of truth, plus in-flight background builds (1.6.6 C1).
+          const [{ profileData, queueDocs }, jobDocs] = await Promise.all([
+            deps.activePrograms(profileId),
+            deps.activeBuilds ? deps.activeBuilds(profileId) : Promise.resolve([]),
+          ]);
+          const nowMs = Date.now();
+          const activeBuilds = jobDocs
+            .map((d) => {
+              const data = (d.data() ?? {}) as Raw;
+              const status = typeof data.status === "string" ? data.status : "";
+              const updatedRaw = data.updatedAt ?? data.createdAt;
+              const updatedMs =
+                typeof (updatedRaw as { toMillis?: () => number })?.toMillis === "function"
+                  ? (updatedRaw as { toMillis: () => number }).toMillis()
+                  : nowMs;
+              return { id: d.id, status, progress: data.progress ?? 0, source: data.source ?? null, updatedMs };
+            })
+            .filter((b) => ACTIVE_BUILD_STATUSES.has(b.status) && nowMs - b.updatedMs <= ACTIVE_BUILD_WINDOW_MS)
+            .map(({ id, status, progress, source }) => ({ jobId: id, status, progress, source }));
 
-          if (queueDocs.length === 0) {
+          if (queueDocs.length === 0 && activeBuilds.length === 0) {
             logOk();
             return {
               content: [{ type: "text" as const, text: JSON.stringify({ programs: [], message: NO_RUNNING_PROGRAM_MESSAGE }) }],
@@ -97,7 +126,11 @@ export function registerGetProgramStatus(server: McpServer, deps: ProgramStatusD
                   : null;
             return summarizeProgram(doc, entries, { plannedTotalWeeks });
           });
-          const result = scrubDocument({ programs: await withSignedAdaptationLink(programs, claims) } as Record<string, unknown>);
+          const payload: Record<string, unknown> = {
+            programs: await withSignedAdaptationLink(programs, claims),
+            ...(activeBuilds.length > 0 ? { activeBuilds } : {}),
+          };
+          const result = scrubDocument(payload);
 
           logToolCall({
             requestId,

@@ -1,125 +1,86 @@
 /**
- * MCP Tool: generate_program (a reply-only tool since connector rev 2.1, 22/10/2026)
- * Scope: training:read or training:write
+ * MCP Tool: generate_program (Wave 2 C1, 1.6.6)
+ * Scope: training:write
  *
- * Programs are built in Pelaris, not in a chat.
- * This tool stays listed under its old name so an assistant that is asked for a
- * program explains and hands over a link instead of failing. It writes nothing,
- * starts no job and calls nothing outside this server: it reads the person's
- * profile once and answers with the First Light entry link that opens Pelaris at
- * the right place (`../shared/entry_links.ts`).
- *
- * Why: a long build held open as one request can be retried by an assistant whose
- * clock is shorter than the job, building duplicates. The app's own build path is
- * reliable; the connector now hands people to it. The long-build
- * limiter in `middleware/rate-limiter.ts` is kept for the future ticket that lets
- * the connector build again, and is not called from here.
- *
- * The reply is decided from two stored facts, read the way `get_onboarding_status`
- * reads them (`onboardingFactsOf`: the intake marker and the app's `hasPlan` rule
- * through the gateway's pinned copy), through that tool's own `next_step` mapping.
- * No text is matched and no threshold decides anything: the model decides what the
- * person asked for, this code reports where they stand.
+ * Starts a background training program build via core_bridge ("start_program_build")
+ * which enqueues a Cloud Task (never inline generation in the MCP request). Returns
+ * the queued/in-flight status, jobId when active, and a signed Pelaris continuation
+ * link so the athlete can inspect or adjust the build in Pelaris.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
-import { db } from "../../firestore-client.js";
+import { checkGenerationRateLimit } from "../../middleware/rate-limiter.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
+import { scrubDocument } from "../../scrubber.js";
+import { callCoreBridge } from "../shared/bridge_client.js";
 import { mintSignedEntryLink, plainEntryLink, type HandoffRoute } from "../shared/entry_links.js";
-import { onboardingFactsOf, onboardingNextStep, type OnboardingNextStep } from "./get_onboarding_status.js";
 
-/** Where the person stands: they hold a program, can build one now, or need the intake first. */
-export type GenerateProgramState = "has_program" | "ready_to_build" | "needs_intake";
+export type GenerateProgramState = "queued" | "already_running" | "needs_intake" | "quota_exceeded";
 
 export interface GenerateProgramReply {
   state: GenerateProgramState;
+  jobId?: string;
   link: string;
   message: string;
 }
 
 export const GENERATE_PROGRAM_DESCRIPTION =
-  "Start or continue the athlete's training program in Pelaris. Programs are built in the Pelaris app, " +
-  "where the athlete can see them come together and shape them, so this tool does not build one in this " +
-  "chat. It returns the link that opens Pelaris at the right place: building their program, or their " +
-  "program if they already have one. If the athlete has not done their intake yet, you can ask the " +
-  "intake questions here and save the answers with complete_intake first. Planning a single session or " +
-  "a week here with create_planned_session is still fine.";
+  "Start building a personalized training program in Pelaris from the athlete's saved intake and profile. " +
+  "The build runs in the background so you can continue chatting, and returns a status plus a link to view " +
+  "or adjust the plan in Pelaris. Check progress with get_program_status.";
 
-/** The fixed words for each state, addressed to the assistant. Positive, no ids, nothing about the person. */
 export const GENERATE_PROGRAM_MESSAGES: Readonly<Record<GenerateProgramState, string>> = {
-  ready_to_build:
-    "Programs are built in Pelaris, where the athlete can see their program come together and shape it. " +
-    "Their intake is done, so this link takes them straight to building their program. Share the link and " +
-    "tell them it opens Pelaris. Please do not try to build the program in this chat. Planning a single " +
-    "session or a week here is still fine.",
+  queued:
+    "Started building your training program in Pelaris. It runs in the background and usually finishes within " +
+    "a couple of minutes. Check get_program_status for progress or open this link in Pelaris.",
+  already_running:
+    "A training program build is already running in Pelaris. Check get_program_status in a moment or open " +
+    "this link in Pelaris.",
   needs_intake:
-    "Programs are built in Pelaris. First Pelaris needs a few answers about the athlete: their goal, " +
-    "experience, training days, and any injuries or health conditions. You can ask them here and save " +
-    "their answers with complete_intake, then call generate_program again for their link. Or share the " +
-    "link now and they can answer the same questions inside Pelaris. Either way, the program itself is " +
-    "built in Pelaris.",
-  has_program:
-    "This athlete already has a program in Pelaris (it may be paused), so there is nothing to build. " +
-    "This link opens it on Today, where they can resume it if it is paused. Planning or changing " +
-    "individual sessions here is still fine.",
+    "Before building a full program, Pelaris needs the athlete's intake answers (goal, experience level, " +
+    "training days, and any injuries or safety screening). Ask those questions here and save them with " +
+    "complete_intake, or share this link so they can finish intake inside Pelaris.",
+  quota_exceeded:
+    "The current Pelaris plan has reached its program creation limit. Open this link in Pelaris to review " +
+    "existing programs or upgrade options.",
 };
 
-/**
- * The state is `get_onboarding_status`'s own `next_step`, renamed for this tool's three answers:
- * `complete_intake` (no program yet, intake missing), `generate_program` (intake done, no program),
- * `train_today` (a program is held, running or not).
- */
-const STATE_OF_NEXT_STEP: Readonly<Record<OnboardingNextStep, GenerateProgramState>> = {
-  complete_intake: "needs_intake",
-  generate_program: "ready_to_build",
-  train_today: "has_program",
-};
-
-export function generateProgramStateOf(
-  facts: { hasCompletedOnboarding: boolean; hasProgram: boolean },
-): GenerateProgramState {
-  return STATE_OF_NEXT_STEP[onboardingNextStep(facts)];
-}
-
-/** The Pelaris route a state opens: their program on Today, or building one. */
 export function generateProgramRouteOf(state: GenerateProgramState): HandoffRoute {
-  return state === "has_program" ? "train" : "program";
+  return state === "needs_intake" ? "program" : "train";
 }
 
-/**
- * The reply for a state: the link that opens Pelaris at the right place and the fixed words.
- * `link` is the signed hand-off link the handler minted; without it, the plain entry link.
- */
 export function buildGenerateProgramReply(
   state: GenerateProgramState,
   link: string = plainEntryLink(generateProgramRouteOf(state)),
+  jobId?: string,
 ): GenerateProgramReply {
   return {
     state,
+    ...(jobId ? { jobId } : {}),
     link,
     message: GENERATE_PROGRAM_MESSAGES[state],
   };
 }
 
-/** The seam the tests use; production reads the person's own profile document. */
 export interface GenerateProgramDeps {
-  readProfile: (profileId: string) => Promise<Record<string, unknown> | null>;
+  startBuild: (
+    profileId: string,
+    input: Record<string, unknown>,
+  ) => Promise<{ ok: boolean; result?: unknown; error?: string }>;
+  checkRateLimit: (userKey: string) => string | null;
 }
 
 const DEFAULT_DEPS: GenerateProgramDeps = {
-  readProfile: async (profileId) => {
-    const snap = await db.collection("profiles").doc(profileId).get();
-    return snap.exists ? (snap.data() as Record<string, unknown>) : null;
-  },
+  startBuild: (profileId, input) => callCoreBridge("start_program_build", profileId, input),
+  checkRateLimit: checkGenerationRateLimit,
 };
 
-/** Fixed sentences for the three ways this tool can say no. Never an error message, never an id. */
 export const GENERATE_PROGRAM_ERRORS = {
-  scope: "Error: training:read or training:write scope required",
-  profileMissing: "Error: I could not find a Pelaris profile for this account.",
-  tryAgain: "Error: I could not check your Pelaris account just now. Please try again in a moment.",
+  scope: "Error: training:write scope required",
+  tryAgain: "Error: I could not start the Pelaris program build just now. Please try again in a moment.",
 } as const;
 
 function errorResult(text: string) {
@@ -130,17 +91,31 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
   server.registerTool(
     "generate_program",
     {
-      title: "Start Your Program",
+      title: "Build Training Program",
       description: GENERATE_PROGRAM_DESCRIPTION,
-      // No arguments. A cached schema from before 22/10/2026 may still send goal, weeks or notes: the
-      // validator strips them and the person still gets their link.
-      inputSchema: {},
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false, title: "Start Your Program" },
+      inputSchema: {
+        goal: z.string().min(1).max(300).optional().describe("Primary training goal override"),
+        durationWeeks: z.number().int().min(1).max(52).optional().describe("Requested program length in weeks"),
+        sessionsPerWeek: z.number().int().min(1).max(21).optional().describe("Requested weekly session count"),
+        startDate: z.string().max(20).optional().describe("Preferred ISO start date (YYYY-MM-DD)"),
+        notes: z.string().max(1500).optional().describe("Additional coaching notes or constraints"),
+        programType: z.string().max(80).optional().describe("Training focus/modality label"),
+        planRelation: z
+          .enum(["alongside", "replaces"])
+          .optional()
+          .describe("Whether this new plan runs alongside existing plans or replaces them"),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+        title: "Build Training Program",
+      },
     },
-    async () => {
+    async (params) => {
       const requestId = generateRequestId();
       const start = Date.now();
-      // Read before the try so the catch can name the person's pseudonym too.
       const claims = getRequestAuth();
       const log = (success: boolean, error?: string, extras?: Record<string, unknown>) =>
         logToolCall({
@@ -152,22 +127,55 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
           ...(error ? { error } : {}),
           ...(extras ? { extras } : {}),
         });
+
       try {
-        if (!claims || !(hasScope(claims.scope, "training:read") || hasScope(claims.scope, "training:write"))) {
+        if (!claims || !hasScope(claims.scope, "training:write")) {
           log(false, "scope_required");
           return errorResult(GENERATE_PROGRAM_ERRORS.scope);
         }
-        const profile = await deps.readProfile(claims.profile_id);
-        if (profile === null) {
-          log(false, "profile_not_found");
-          return errorResult(GENERATE_PROGRAM_ERRORS.profileMissing);
+
+        const rateLimitError = deps.checkRateLimit(claims.sub);
+        if (rateLimitError) {
+          log(false, "rate_limited");
+          return errorResult(`Error: ${rateLimitError}`);
         }
-        const state = generateProgramStateOf(onboardingFactsOf(profile));
-        const reply = buildGenerateProgramReply(state, await mintSignedEntryLink(generateProgramRouteOf(state), claims));
+
+        const bridgeInput: Record<string, unknown> = { autoActivate: true };
+        if (params.goal !== undefined) bridgeInput.goal = params.goal;
+        if (params.durationWeeks !== undefined) bridgeInput.durationWeeks = params.durationWeeks;
+        if (params.sessionsPerWeek !== undefined) bridgeInput.sessionsPerWeek = params.sessionsPerWeek;
+        if (params.startDate !== undefined) bridgeInput.startDate = params.startDate;
+        if (params.notes !== undefined) bridgeInput.notes = params.notes;
+        if (params.programType !== undefined) bridgeInput.programType = params.programType;
+        if (params.planRelation !== undefined) bridgeInput.planRelation = params.planRelation;
+
+        const bridged = await deps.startBuild(claims.profile_id, bridgeInput);
+        if (!bridged.ok || bridged.result == null) {
+          log(false, bridged.error ?? "bridge_failed");
+          return errorResult(GENERATE_PROGRAM_ERRORS.tryAgain);
+        }
+
+        const res = bridged.result as { status?: string; jobId?: string };
+        const rawStatus = res.status;
+        const state: GenerateProgramState =
+          rawStatus === "already_running"
+            ? "already_running"
+            : rawStatus === "needs_intake"
+              ? "needs_intake"
+              : rawStatus === "quota_exceeded"
+                ? "quota_exceeded"
+                : "queued";
+
+        const link = await mintSignedEntryLink(generateProgramRouteOf(state), claims);
+        const reply = buildGenerateProgramReply(
+          state,
+          link,
+          typeof res.jobId === "string" && res.jobId.length > 0 ? res.jobId : undefined,
+        );
+        const scrubbed = scrubDocument(reply as unknown as Record<string, unknown>);
         log(true, undefined, { reply_state: reply.state });
-        return { content: [{ type: "text" as const, text: JSON.stringify(reply, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(scrubbed, null, 2) }] };
       } catch (error) {
-        // The error's name only: its message can carry a path or an id.
         log(false, "generate_program_failed", { error_name: error instanceof Error ? error.name : "unknown" });
         return errorResult(GENERATE_PROGRAM_ERRORS.tryAgain);
       }

@@ -227,10 +227,9 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
         "When get_onboarding_status shows setup is not finished (its next_step is " +
         "complete_intake or generate_program), offer to get the person started: if " +
         "their intake is not done, ask the intake questions here and save the answers " +
-        "with complete_intake; then call generate_program for the link that opens " +
-        "their program in Pelaris, and offer to do their first session today. " +
-        "Programs are built in Pelaris, not in this chat; plan single sessions or a " +
-        "week at a time here. " +
+        "with complete_intake; then call generate_program to start building their " +
+        "program in Pelaris, check progress with get_program_status, and offer to do " +
+        "their first session today. " +
         "When a tool gives a link for the person (to train, open their program or start a scan), " +
         "share it with them in your reply. " +
         "When it reports preferred_units, use them and do not ask for units again. " +

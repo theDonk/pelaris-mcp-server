@@ -58,8 +58,8 @@ export function shapeCompleteIntakeResult(
     projected.continuationUrl = continuationUrl;
     projected.nextStep = "generate_program";
     projected.nextStepGuidance =
-      `Intake is saved. Programs are built in Pelaris, not in this chat: share ${continuationUrl} ` +
-      `so the athlete can build their program in Pelaris.`;
+      `Intake is saved. You can call generate_program to start building the training program in Pelaris, ` +
+      `or share ${continuationUrl} so they can review or refine it in Pelaris.`;
   }
   return projected;
 }
@@ -69,7 +69,7 @@ export function registerCompleteIntake(server: McpServer): void {
     "complete_intake",
     {
       title: "Complete Intake",
-      description: "Complete and save the athlete's intake so Pelaris can build their program. If a required safety field (e.g. pregnancy) is missing, the response indicates what still needs to be answered. After this, call generate_program for the link that starts their program in Pelaris.",
+      description: "Complete and save the athlete's intake so Pelaris can build their program. If a required safety field (e.g. pregnancy) is missing, the response indicates what still needs to be answered. After this, call generate_program to start building their program in Pelaris.",
       inputSchema: {
         answers: z.record(z.unknown()).describe(
           "Structured intake answers gathered from the athlete using canonical keys where known (is_pregnant, has_injuries, injury_areas, experience_level, training_environment, equipment, preferred_units, sessions_per_week, birth_year, gender); shorthand aliases (injuries, goal, experience) are accepted. Safety fields are read verbatim.",

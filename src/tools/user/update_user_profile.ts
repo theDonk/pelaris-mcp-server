@@ -187,6 +187,24 @@ export function registerUpdateUserProfile(server: McpServer): void {
         teamSport: teamSportField
           .optional()
           .describe("The sport the athlete plays and when: sport, match days, club training days, recovery, season. Include only what changed."),
+        activities: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(60).optional(),
+              activityId: z.string().min(1).max(60).optional(),
+              state: z.enum(["active", "used_to", "interested"]).optional(),
+              label: z.string().max(80).optional(),
+              sessions_per_week: z.number().int().min(0).max(21).optional(),
+              daysPerWeek: z.number().int().min(0).max(21).optional(),
+              minutes_per_session: z.number().int().min(5).max(360).optional(),
+              focus_targets: z.array(z.string().max(120)).max(5).optional(),
+              targetText: z.string().max(200).optional(),
+            }),
+          )
+          .min(1)
+          .max(10)
+          .optional()
+          .describe("Selected training activities with frequency and target wording."),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: true, title: "Update Profile" },
     },
@@ -216,7 +234,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
         const { updates, updatedFields } = buildDirectProfileUpdates(params);
 
         // Validate at least one field provided
-        const hasUpdates = updatedFields.length > 0 || !!params.teamSport;
+        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities;
 
         if (!hasUpdates) {
           return {
@@ -224,7 +242,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
               type: "text" as const,
               text: JSON.stringify({
                 status: "no_changes",
-                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport).",
+                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities).",
               }, null, 2),
             }],
           };
@@ -244,6 +262,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
         if (params.poolLength !== undefined) coreInput.poolLength = params.poolLength;
         if (params.environment !== undefined) coreInput.environment = params.environment;
         if (params.teamSport !== undefined) coreInput.teamSport = params.teamSport;
+        if (params.activities !== undefined) coreInput.activities = params.activities;
 
         const bridged = await callCoreBridge("update_athlete", profileId, coreInput);
         if (!bridged.ok || bridged.result == null) {
@@ -266,7 +285,11 @@ export function registerUpdateUserProfile(server: McpServer): void {
         };
         const resolvedFields = Array.isArray(bridgeResult.updatedFields)
           ? bridgeResult.updatedFields
-          : [...updatedFields, ...(params.teamSport ? ["teamSport"] : [])];
+          : [
+              ...updatedFields,
+              ...(params.teamSport ? ["teamSport"] : []),
+              ...(params.activities ? ["activities"] : []),
+            ];
 
         const result = scrubDocument({
           updatedFields: resolvedFields,

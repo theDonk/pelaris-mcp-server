@@ -41,7 +41,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 | Tool | Description |
 |------|-------------|
 | `complete_intake` | Complete onboarding intake and persist your training profile |
-| `generate_program` | Get the link that starts your training program in Pelaris (programs are built in Pelaris) |
+| `generate_program` | Start building a personalized training program in Pelaris and get the continuation link |
 | `create_planned_session` | Create a planned workout with exercises and targets |
 | `log_workout` | Log a completed workout or mark a planned session as done |
 | `log_completed_session` | Log a full completed session with exercises, sets, and feedback |
@@ -68,7 +68,7 @@ Once connected, talk to your AI assistant naturally. It maps your intent to the 
 - "How are my benchmarks trending?" → `get_benchmarks`
 - "Swap the barbell bench for a dumbbell variation." → `swap_exercise`
 - "My right shoulder's been sore." → `record_injury`
-- "I want a training program." → `generate_program` (returns your Pelaris link, where your program is built)
+- "I want a training program." → `generate_program` (starts building your Pelaris program in the background)
 
 (Illustrative prompts only; no personal data is shown. Responses are grounded in your own training data and PII-scrubbed.)
 
