@@ -72,7 +72,7 @@ export function registerCompleteIntake(server: McpServer): void {
       description: "Complete and save the athlete's intake so Pelaris can build their program. If a required safety field (e.g. pregnancy) is missing, the response indicates what still needs to be answered. After this, call generate_program for the link that starts their program in Pelaris.",
       inputSchema: {
         answers: z.record(z.unknown()).describe(
-          "Structured intake answers gathered from the athlete (e.g. is_pregnant, injuries, goal, experience). Safety fields (is_pregnant, injuries, demographics) are taken from here verbatim.",
+          "Structured intake answers gathered from the athlete using canonical keys where known (is_pregnant, has_injuries, injury_areas, experience_level, training_environment, equipment, preferred_units, sessions_per_week, birth_year, gender); shorthand aliases (injuries, goal, experience) are accepted. Safety fields are read verbatim.",
         ),
         freeText: z.record(z.unknown()).optional().describe("Optional free-text fields, e.g. { north_star_raw: '...' }"),
         projection: z.record(z.unknown()).optional().describe(
