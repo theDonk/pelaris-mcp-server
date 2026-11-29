@@ -51,6 +51,8 @@ export const TEST_FILES = [
   "dist/tools/user/__tests__/paused_adaptation_in_every_reader.test.js",
   "dist/tools/user/__tests__/programs_built_in_pelaris_wording.test.js",
   "dist/tools/user/__tests__/complete_intake_schema_and_goals_bridge.test.js",
+  "dist/tools/user/__tests__/intake_definition_contract.test.js",
+  "dist/tools/user/__tests__/get_intake_questions.test.js",
   "dist/tools/user/__tests__/get_body_analysis_core_bridge.test.js",
   "dist/tools/user/__tests__/resolve_exercise_ids.test.js",
   "dist/tools/user/__tests__/run_calculator.test.js",

@@ -58,11 +58,11 @@ test("schema accepts each older alias and unknown extra keys", () => {
 });
 
 test("schema rejects a wrong enum value with a readable error", () => {
-  const r = intakeAnswersSchema.safeParse({ training_environment: "moon" });
+  const r = intakeAnswersSchema.safeParse({ event_type: "moon" });
   assert.equal(r.success, false);
   if (!r.success) {
-    assert.deepEqual(r.error.issues[0].path, ["training_environment"]);
-    assert.match(r.error.issues[0].message, /gym/);
+    assert.deepEqual(r.error.issues[0].path, ["event_type"]);
+    assert.match(r.error.issues[0].message, /triathlon/);
   }
 });
 

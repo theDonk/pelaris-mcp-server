@@ -42,3 +42,4 @@ TypeScript MCP server (OAuth 2.0 with PKCE and dynamic client registration). Too
 - **Fixtures use obviously fake data.**
 - **CI stays safe for forks:** `pull_request`, never `pull_request_target` with PR code; least-privilege `permissions:`; SHA-pinned actions; no branch names interpolated in `run:`; no secrets reachable from fork PRs.
 - **Tool descriptions are product copy.** Plain words, no em dashes, uplifting, never guilt.
+- **The intake input is generated from the app's intake definition.** `complete_intake` builds its `answers` and `freeText` from `src/generated/intake_definition.ts`. Never hand-write an intake field here; regenerate with `npm run generate:intake -- <path to the intake definition JSON>`. The frozen older-dialect list in `src/tools/user/intake_input.ts` never grows.

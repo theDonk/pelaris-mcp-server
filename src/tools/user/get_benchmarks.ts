@@ -100,6 +100,8 @@ export function registerGetBenchmarks(server: McpServer): void {
 
           return {
             benchmarkId: doc.id,
+            // The athlete's own name for a best with no catalogue entry, when the server stored one.
+            ...(typeof d.title === "string" && d.title.length > 0 ? { title: d.title } : {}),
             currentValue,
             previousValue,
             trend,

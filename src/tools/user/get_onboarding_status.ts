@@ -18,6 +18,7 @@ import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { hasPlan } from "../../connector/return_hook.js";
+import { callCoreBridge } from "../shared/bridge_client.js";
 
 /**
  * B2a C6 (f), panel P3 m8: closed, structural hints for the assistant.
@@ -60,6 +61,22 @@ export interface OnboardingStatusDeps {
   /** One queue document of the person's own, by id. */
   readQueue: (profileId: string, queueId: string) => Promise<Record<string, unknown> | null>;
   hasConnectedDevice: (profileId: string) => Promise<boolean>;
+  /**
+   * How many of the app's intake questions are still missing (the core get_intake_questions), or
+   * null when it cannot be read. Optional: when it is absent the count is reported as null.
+   */
+  readIntakeMissingCount?: (profileId: string) => Promise<number | null>;
+}
+
+/** The missing-question count from the core get_intake_questions; null on any failure. */
+export async function intakeMissingCountFromCore(profileId: string): Promise<number | null> {
+  try {
+    const bridged = await callCoreBridge("get_intake_questions", profileId, {});
+    const missing = bridged.ok ? (bridged.result as { missing?: unknown } | undefined)?.missing : undefined;
+    return Array.isArray(missing) ? missing.length : null;
+  } catch {
+    return null;
+  }
 }
 
 const DEFAULT_DEPS: OnboardingStatusDeps = {
@@ -80,6 +97,7 @@ const DEFAULT_DEPS: OnboardingStatusDeps = {
       return false;
     }
   },
+  readIntakeMissingCount: intakeMissingCountFromCore,
 };
 
 export function registerGetOnboardingStatus(server: McpServer, deps: OnboardingStatusDeps = DEFAULT_DEPS): void {
@@ -87,7 +105,7 @@ export function registerGetOnboardingStatus(server: McpServer, deps: OnboardingS
     "get_onboarding_status",
     {
       title: "Get Onboarding Status",
-      description: "Check your account setup progress: intake completion, sport selection, whether you have a program, and device connections.",
+      description: "Check your account setup progress: intake completion, how many intake questions are still missing, sport selection, whether you have a program, and device connections.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, title: "Get Onboarding Status" },
     },
@@ -128,6 +146,7 @@ export function registerGetOnboardingStatus(server: McpServer, deps: OnboardingS
         }
 
         const hasConnectedDevice = await deps.hasConnectedDevice(profileId);
+        const intakeMissingCount = deps.readIntakeMissingCount ? await deps.readIntakeMissingCount(profileId) : null;
 
         // Return only the first name (given name). The scrubber's PII field list
         // can't safely redact a bare `name` key globally (it would also strip
@@ -144,6 +163,10 @@ export function registerGetOnboardingStatus(server: McpServer, deps: OnboardingS
           hasSport: !!sport,
           hasProgram,
           next_step: onboardingNextStep({ hasCompletedOnboarding, hasProgram }),
+          intake_missing_count: intakeMissingCount,
+          intake_guidance:
+            "Call get_intake_questions to see the intake questions, what is answered and what is missing, " +
+            "then ask only what is missing and save it with complete_intake.",
           preferred_units: preferredUnitsOf(d),
           hasConnectedDevice,
           sport,

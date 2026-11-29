@@ -22,6 +22,8 @@ import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 import { ENTRY_LINK_PROGRAM, mintSignedEntryLink } from "../shared/entry_links.js";
+import { intakeAnswersSchema, intakeFreeTextSchema, warningsOf, describeIntakeWarnings } from "./intake_input.js";
+import { INTAKE_DEFINITION_ID, INTAKE_DEFINITION_VERSION } from "../../generated/intake_definition.js";
 
 const INTAKE_RESPONSE_FIELDS = [
   "status",
@@ -63,68 +65,16 @@ export function shapeCompleteIntakeResult(
 }
 
 export const COMPLETE_INTAKE_DESCRIPTION =
-  "Saves the athlete's intake answers to their Pelaris profile. Returns what still needs answering when a required safety answer is missing.";
-
-const yesNo = z.union([z.enum(["yes", "no"]), z.boolean()]);
+  "Saves the athlete's intake answers to their Pelaris profile, with the same questions, keys and values as the Pelaris app. " +
+  "Earlier answers are kept, so send what the athlete told you. Returns what still needs answering when a required safety answer is missing, " +
+  "and a note for any answer it did not understand.";
 
 /**
- * The intake answers the server reads, with typed keys. Unknown keys are still accepted
- * (passthrough) because older assistants send free-form keys; the server ignores what it
- * does not read. is_pregnant and has_injuries are the two safety answers: when either is
- * absent the server replies with a clarification, never a silent "no".
+ * The answers and free text are built from the app's intake definition (intake_input.ts, from
+ * src/generated/intake_definition.ts), so a chat intake uses the app's own keys and values.
+ * Never hand-write an intake field here: regenerate with npm run generate:intake.
  */
-export const intakeAnswersSchema = z
-  .object({
-    is_pregnant: yesNo.optional().describe("Safety answer: is the athlete pregnant (yes or no). Needed before intake can complete."),
-    pregnancy_trimester: z.string().max(40).optional().describe("Trimester, when is_pregnant is yes."),
-    has_injuries: yesNo.optional().describe("Safety answer: does the athlete have injuries (yes or no). Needed before intake can complete."),
-    injury_areas: z
-      .array(z.enum(["knee", "shoulder", "lower_back", "ankle_foot", "hip", "other"]))
-      .optional()
-      .describe("Where the injuries are, when has_injuries is yes."),
-    goal_picks: z
-      .array(z.enum(["get_stronger", "race_event", "build_fitness", "move_feel_better"]))
-      .optional()
-      .describe("The athlete's main goals."),
-    activities: z
-      .array(
-        z.object({
-          id: z.enum([
-            "strength", "run", "ride", "swim", "sport", "hyrox", "crossfit", "yoga", "pilates",
-            "rowing", "hiking", "walking", "boxing", "climbing", "other",
-          ]),
-          state: z.enum(["active", "used_to", "interested"]).describe("Doing it now, did it before, or wants to try it."),
-          sessions_per_week: z.number().min(0).max(21).optional(),
-          minutes_per_session: z.number().min(5).max(360).optional(),
-        }),
-      )
-      .optional()
-      .describe("Activities the athlete does, used to do, or is interested in."),
-    training_environment: z.enum(["gym", "home", "outdoor", "pool", "mixed"]).optional().describe("Where they train."),
-    equipment: z.array(z.string()).optional().describe("Equipment available to them."),
-    preferred_day_parts: z
-      .record(z.array(z.enum(["morning", "evening"])))
-      .optional()
-      .describe("Day name to the parts of that day they can train, e.g. { monday: ['morning'] }."),
-    sessions_per_week: z.number().optional().describe("Sessions per week they want."),
-    event_name: z.string().optional().describe("Name of a target event."),
-    event_distance: z.string().optional().describe("Distance of a target event."),
-    event_date: z.string().optional().describe("Date of a target event, YYYY-MM-DD."),
-    event_target_value: z.number().optional().describe("Target result for the event, e.g. a finish time in minutes."),
-    experience_level: z.string().optional().describe("Training experience level."),
-    preferred_units: z.string().optional().describe("Preferred units, metric or imperial."),
-    birth_year: z.number().optional().describe("Four-digit birth year."),
-    gender: z.string().optional().describe("Gender, as the athlete states it."),
-    north_star_raw: z.string().optional().describe("Free text: what they want most, in their words."),
-    current_training_raw: z.string().optional().describe("Free text: what they do now."),
-    injury_notes_raw: z.string().optional().describe("Free text: injury details."),
-    open_context_raw: z.string().optional().describe("Free text: anything else they said."),
-    // Earlier shorthand keys, still accepted.
-    injuries: z.unknown().optional().describe("Older shorthand for has_injuries and injury_areas."),
-    goal: z.unknown().optional().describe("Older shorthand for goal_picks."),
-    experience: z.unknown().optional().describe("Older shorthand for experience_level."),
-  })
-  .passthrough();
+export { intakeAnswersSchema, intakeFreeTextSchema } from "./intake_input.js";
 
 export function registerCompleteIntake(server: McpServer): void {
   server.registerTool(
@@ -133,8 +83,12 @@ export function registerCompleteIntake(server: McpServer): void {
       title: "Complete Intake",
       description: COMPLETE_INTAKE_DESCRIPTION,
       inputSchema: {
-        answers: intakeAnswersSchema.describe("Structured intake answers gathered from the athlete. Unknown extra keys are accepted."),
-        freeText: z.record(z.unknown()).optional().describe("Optional free-text fields, e.g. { north_star_raw: '...' }"),
+        answers: intakeAnswersSchema.describe(
+          `The athlete's answers, keyed as the Pelaris app keys them (intake ${INTAKE_DEFINITION_ID} version ${INTAKE_DEFINITION_VERSION}). ` +
+            "Send only what the athlete told you; earlier answers are kept. Send a key as null or an empty list when the athlete takes an answer back. " +
+            "Unknown keys are accepted and come back as warnings.",
+        ),
+        freeText: intakeFreeTextSchema.optional(),
         projection: z.record(z.unknown()).optional().describe(
           "Optional quality projection you standardised (intakeSummary, detectedMethodologyId, recommendedDurationWeeks, goals, a non-safety trainingContextProjection). Safety fields here are ignored; the answers are authoritative.",
         ),
@@ -170,6 +124,12 @@ export function registerCompleteIntake(server: McpServer): void {
         }
 
         const result = bridged.result as Record<string, unknown>;
+        // Keys or values the server did not know: saved around, never rejected. Returned in plain
+        // words the model can act on, and as data.
+        const warnings = warningsOf(result);
+        const warningsNote = describeIntakeWarnings(warnings);
+        const withWarnings = (body: Record<string, unknown>): Record<string, unknown> =>
+          warnings.length > 0 ? { ...body, warnings, warningsNote } : body;
         logToolCall({
           requestId,
           tool: "complete_intake",
@@ -182,26 +142,23 @@ export function registerCompleteIntake(server: McpServer): void {
         // NOT an error (it is the safe, expected path when a blocking safety
         // answer is missing). The coach asks, then re-calls with the answer.
         if (result.status === "clarification_required") {
+          const clarification = scrubDocument(withWarnings({
+            status: "clarification_required",
+            message: "More information is needed before intake can be completed safely.",
+            missing: result.missing,
+          }));
           return {
-            content: [
-              {
-                type: "text" as const,
-                text: JSON.stringify(
-                  { status: "clarification_required", message: "More information is needed before intake can be completed safely.", missing: result.missing },
-                  null,
-                  2,
-                ),
-              },
-            ],
+            content: [{ type: "text" as const, text: JSON.stringify(clarification, null, 2) }],
+            structuredContent: clarification,
           };
         }
 
         const programLink = (result.status ?? "completed") === "completed"
           ? await mintSignedEntryLink("program", claims)
           : undefined;
-        const projected = shapeCompleteIntakeResult(result, programLink);
+        const projected = scrubDocument(withWarnings(shapeCompleteIntakeResult(result, programLink)));
 
-        return { content: [{ type: "text" as const, text: JSON.stringify(scrubDocument(projected), null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(projected, null, 2) }], structuredContent: projected };
       } catch (error) {
         logToolCall({
           requestId,

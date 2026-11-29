@@ -19,7 +19,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 
 ## Tools (30)
 
-### Read Tools (13)
+### Read Tools (14)
 | Tool | Description |
 |------|-------------|
 | `get_training_overview` | View your training context, active programs, and recent sessions |
@@ -32,7 +32,8 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 | `get_body_analysis` | View body composition data and measurement trends |
 | `search_training_resources` | Search curated training articles and resources |
 | `get_coach_insight` | Get data-driven coaching insights based on your training |
-| `get_onboarding_status` | Check profile setup completion status |
+| `get_onboarding_status` | Check profile setup completion status, and how many intake questions are still missing |
+| `get_intake_questions` | The Pelaris intake questions: what is answered, what is missing, and the keys and values complete_intake takes |
 | `get_weekly_debrief` | View weekly training summary and coaching focus |
 | `get_program_status` | Check the status and progress of your training programs (running, paused, replaced or removed) |
 | `list_goals` | List your training goals with completion status and linked benchmarks |
@@ -40,7 +41,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 ### Write Tools (17)
 | Tool | Description |
 |------|-------------|
-| `complete_intake` | Complete onboarding intake and persist your training profile |
+| `complete_intake` | Complete onboarding intake with the same questions as the Pelaris app, and persist your training profile |
 | `generate_program` | Start building a personalized training program in Pelaris and get the continuation link |
 | `create_planned_session` | Create a planned workout with exercises and targets |
 | `log_workout` | Log a completed workout or mark a planned session as done |

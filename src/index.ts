@@ -33,6 +33,7 @@ import { registerGetBodyAnalysis } from "./tools/user/get_body_analysis.js";
 import { registerSearchEngineResources } from "./tools/user/search_engine_resources.js";
 import { registerGetCoachInsight } from "./tools/user/get_coach_insight.js";
 import { registerGetOnboardingStatus } from "./tools/user/get_onboarding_status.js";
+import { registerGetIntakeQuestions } from "./tools/user/get_intake_questions.js";
 // get_generation_status (src/tools/user/get_generation_status.ts) is
 // RETIRED (GL-I43, Spring Tide 1.2.0, 17/09/2026) and deliberately no
 // longer imported here. See the "User coaching tools" comment further
@@ -222,6 +223,9 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
         "licensed professional. All coaching output is AI-generated. " +
         "Pelaris tools cover onboarding status, intake, training programs and sessions, " +
         "logging, goals, benchmarks and training calculators. " +
+        "For intake, call get_intake_questions first, ask only the questions it lists as missing, " +
+        "then save the answers with complete_intake using the keys and values it returned. " +
+        "Earlier answers, including an intake started in the app, are kept. " +
         "When a tool gives a link for the person (to train, open their program or start a scan), " +
         "share it with them in your reply. " +
         "When it reports preferred_units, use them and do not ask for units again. " +
@@ -245,6 +249,8 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     registerSearchEngineResources(server);
     registerGetCoachInsight(server);
     registerGetOnboardingStatus(server);
+    // The app's own intake questions, answered and missing: read before complete_intake.
+    registerGetIntakeQuestions(server);
     // get_generation_status (src/tools/user/get_generation_status.ts) is
     // RETIRED (GL-I43, Spring Tide 1.2.0, 17/09/2026): no registered tool
     // has produced a job id for it to poll since generate_weekly_plan was
