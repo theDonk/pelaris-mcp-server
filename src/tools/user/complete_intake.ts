@@ -66,7 +66,7 @@ export function shapeCompleteIntakeResult(
 
 export const COMPLETE_INTAKE_DESCRIPTION =
   "Saves the athlete's intake answers to their Pelaris profile, with the same questions, keys and values as the Pelaris app. " +
-  "Earlier answers are kept, so send what the athlete told you. Returns what still needs answering when a required safety answer is missing, " +
+  "Earlier answers are kept when only some are sent. Returns what still needs answering when a required safety answer is missing, " +
   "and a note for any answer it did not understand.";
 
 /**

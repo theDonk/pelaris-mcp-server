@@ -47,10 +47,10 @@ const CORE_RESULT = {
   profileId: "fake_profile_should_be_dropped",
 };
 
-test("description tells the model to call it first, ask only what is missing, and use its keys", () => {
-  assert.match(GET_INTAKE_QUESTIONS_DESCRIPTION, /before complete_intake/);
-  assert.match(GET_INTAKE_QUESTIONS_DESCRIPTION, /only the missing questions/);
-  assert.match(GET_INTAKE_QUESTIONS_DESCRIPTION, /keys and values/);
+test("description says what it returns, names no other tool and gives no instructions", () => {
+  assert.match(GET_INTAKE_QUESTIONS_DESCRIPTION, /still missing/);
+  assert.match(GET_INTAKE_QUESTIONS_DESCRIPTION, /Read only\./);
+  assert.doesNotMatch(GET_INTAKE_QUESTIONS_DESCRIPTION, /complete_intake|call this|ask only|your own words/i);
   assert.equal(/[–—]/.test(GET_INTAKE_QUESTIONS_DESCRIPTION), false);
 });
 

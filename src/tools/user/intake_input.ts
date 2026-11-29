@@ -23,16 +23,35 @@ function describe(label: string | undefined, meaning: string | undefined, extra 
   return [label ? `${label}.` : "", meaning ?? "", extra].filter((p) => p.length > 0).join(" ");
 }
 
-/** One value from a fixed list: an enum for strings (its error lists the choices), literals otherwise. */
+/**
+ * The string form of a non-string option value ("25", "true"), as the intake questions hand every
+ * value out, becomes the native value, but only when that native value is one of the allowed ones.
+ * Anything else passes through unchanged and fails validation as before.
+ */
+export function nativeOptionValue(input: unknown, allowed: readonly IntakeOptionValue[]): unknown {
+  if (typeof input !== "string" || allowed.includes(input)) return input;
+  const text = input.trim();
+  let native: unknown = input;
+  if (text === "true") native = true;
+  else if (text === "false") native = false;
+  else if (text.length > 0 && Number.isFinite(Number(text))) native = Number(text);
+  return allowed.includes(native as IntakeOptionValue) ? native : input;
+}
+
+/**
+ * One value from a fixed list: an enum for strings (its error lists the choices), literals otherwise.
+ * A list with any non-string value also takes that value's string form (see nativeOptionValue);
+ * the advertised schema still shows the native values.
+ */
 function oneOf(values: readonly IntakeOptionValue[]): ZodTypeAny {
   const unique = [...new Set(values)];
   if (unique.length === 0) return z.unknown();
   if (unique.every((v) => typeof v === "string")) {
     return z.enum(unique as [string, ...string[]]);
   }
-  if (unique.length === 1) return z.literal(unique[0]);
   const literals = unique.map((v) => z.literal(v)) as unknown as [ZodTypeAny, ZodTypeAny, ...ZodTypeAny[]];
-  return z.union(literals);
+  const native = unique.length === 1 ? z.literal(unique[0]) : z.union(literals);
+  return z.preprocess((input) => nativeOptionValue(input, unique), native);
 }
 
 function valuesOf(spec: { options?: readonly { value: IntakeOptionValue }[]; legacyValues?: readonly IntakeOptionValue[] }): IntakeOptionValue[] {

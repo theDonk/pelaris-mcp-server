@@ -35,6 +35,13 @@ import { registerListGoals } from "../list_goals.js";
 import { registerManageProgram } from "../manage_program.js";
 import { registerGetProgramStatus } from "../get_program_status.js";
 import { registerGetWeeklyDebrief } from "../get_weekly_debrief.js";
+import { registerGetIntakeQuestions } from "../get_intake_questions.js";
+import { registerCardRescheduleSession } from "../modify_training_session.js";
+import { registerCardSkipSession } from "../card_skip_session.js";
+import type { HostProfile } from "../../../cards/host.js";
+
+/** A host that draws cards, so the card-only tools are registered and checked too. */
+const CARD_HOST: HostProfile = { supportsCards: true, name: "claude", source: "capability", appToolMeta: {} };
 
 /** Every user tool as the directory lists it: name and description. */
 function listedTools(): Map<string, string> {
@@ -51,14 +58,17 @@ function listedTools(): Map<string, string> {
     registerUpdateUserProfile, registerAddInjury, registerLogCoachFeedback, registerCreatePlannedSession,
     registerDeleteSession, registerLogCompletedSession, registerUpdateSession, registerRecordBenchmark,
     registerCheckIn, registerManageGoals, registerListGoals, registerManageProgram, registerGetProgramStatus,
-    registerGetWeeklyDebrief,
+    registerGetWeeklyDebrief, registerGetIntakeQuestions,
   ]) register(server);
+  registerCardRescheduleSession(server, CARD_HOST);
+  registerCardSkipSession(server, CARD_HOST);
   return tools;
 }
 
 test("every listed tool has a description", () => {
   const tools = listedTools();
-  assert.ok(tools.size >= 29, `found ${tools.size} tools`);
+  assert.ok(tools.size >= 33, `found ${tools.size} tools`);
+  for (const name of ["get_intake_questions", "card_reschedule_session", "card_skip_session"]) assert.ok(tools.has(name), name);
   for (const [name, description] of tools) assert.ok(description.length > 20, name);
 });
 

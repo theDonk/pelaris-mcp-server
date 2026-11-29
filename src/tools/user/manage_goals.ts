@@ -213,6 +213,7 @@ export function registerManageGoals(server: McpServer): void {
             targetValue: params.targetValue,
             targetMetric: params.targetMetric,
             targetDirection: params.targetDirection,
+            sport: params.sport,
             source: params.source || "manual",
             eventName: params.eventName,
             eventDate: params.eventDate,
@@ -254,7 +255,13 @@ export function registerManageGoals(server: McpServer): void {
           }
 
           const updates: Record<string, unknown> = {};
-          if (params.name) updates.name = params.name;
+          // Every reader of a goal (the app, the coach, plan builds) shows its description, so a
+          // rename sends the new text as the description, and as the name the server also keeps.
+          if (params.name) {
+            updates.description = params.name;
+            updates.name = params.name;
+          }
+          if (params.sport) updates.sport = params.sport;
           if (params.targetDate) updates.targetDate = params.targetDate;
           if (params.targetValue != null) updates.targetValue = params.targetValue;
           if (params.targetMetric) updates.targetMetric = params.targetMetric;

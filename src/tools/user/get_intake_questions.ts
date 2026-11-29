@@ -18,9 +18,8 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 
 export const GET_INTAKE_QUESTIONS_DESCRIPTION =
-  "Get the Pelaris intake questions for this athlete: each question's key, choices and what it means, what they have already answered " +
-  "(including an intake they started in the app), and what is still missing. Call this before complete_intake. " +
-  "Ask only the missing questions, in your own words, then send the answers to complete_intake using the keys and values this returns.";
+  "Gets the Pelaris intake questions for this athlete: each question's key, choices and meaning, what is already answered " +
+  "(including an intake started in the app) and what is still missing. Read only.";
 
 /** The fields of the core result the assistant needs, in a stable order. */
 const QUESTION_RESULT_FIELDS = [
