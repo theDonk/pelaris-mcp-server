@@ -53,6 +53,7 @@ export const TEST_FILES = [
   "dist/tools/user/__tests__/complete_intake_schema_and_goals_bridge.test.js",
   "dist/tools/user/__tests__/intake_definition_contract.test.js",
   "dist/tools/user/__tests__/get_intake_questions.test.js",
+  "dist/tools/user/__tests__/tool_descriptions_plain.test.js",
   "dist/tools/user/__tests__/get_body_analysis_core_bridge.test.js",
   "dist/tools/user/__tests__/resolve_exercise_ids.test.js",
   "dist/tools/user/__tests__/run_calculator.test.js",
