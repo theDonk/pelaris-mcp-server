@@ -16,7 +16,7 @@ import { registerGetOnboardingStatus } from "../get_onboarding_status.js";
 import { registerResolveExerciseIds } from "../resolve_exercise_ids.js";
 import { registerRunCalculator } from "../run_calculator.js";
 import { registerScanBodyPhotos } from "../scan_body_photos.js";
-import { registerGenerateProgram } from "../generate_program.js";
+import { GENERATE_PROGRAM_INPUT, registerGenerateProgram } from "../generate_program.js";
 import { registerCompleteIntake } from "../complete_intake.js";
 import { registerModifyTrainingSession } from "../modify_training_session.js";
 import { registerLogWorkout } from "../log_workout.js";
@@ -90,4 +90,15 @@ test("no tool description tells the assistant how to behave", () => {
       assert.equal(description.toLowerCase().includes(phrase), false, `${name}: "${phrase}"`);
     }
   }
+});
+
+test("a program build's sessions a week and length are left out unless the athlete said a number", () => {
+  assert.equal(
+    GENERATE_PROGRAM_INPUT.sessionsPerWeek.description,
+    "Sessions a week, only if the athlete said a number. Leave it out and their coach decides.",
+  );
+  assert.equal(
+    GENERATE_PROGRAM_INPUT.durationWeeks.description,
+    "Plan length in weeks, only if the athlete said a number. Leave it out and their coach decides.",
+  );
 });

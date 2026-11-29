@@ -28,8 +28,8 @@ export const GENERATE_PROGRAM_INPUT = {
     .optional()
     .describe("true only when the athlete has said they want their current plan replaced"),
   goal: z.string().min(1).max(300).optional().describe("The athlete's primary training goal"),
-  sessionsPerWeek: z.number().int().min(1).max(21).optional().describe("Training sessions per week the athlete wants"),
-  durationWeeks: z.number().int().min(1).max(52).optional().describe("Program length in weeks"),
+  sessionsPerWeek: z.number().int().min(1).max(21).optional().describe("Sessions a week, only if the athlete said a number. Leave it out and their coach decides."),
+  durationWeeks: z.number().int().min(1).max(52).optional().describe("Plan length in weeks, only if the athlete said a number. Leave it out and their coach decides."),
   startDate: z.string().max(20).optional().describe("Preferred start date as YYYY-MM-DD"),
   notes: z.string().max(1500).optional().describe("Extra constraints or preferences from the athlete"),
 };
