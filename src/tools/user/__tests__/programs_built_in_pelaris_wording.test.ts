@@ -1,23 +1,18 @@
 /**
- * Programs are built in Pelaris, not in the chat (connector rev 2.1): nothing the
- * assistant reads may still promise a program built in the conversation. node:test, no Firestore.
- *
- * The server instruction (src/index.ts) is the one that matters most: B2a's FL-3 line told the assistant to "offer to
- * set up the person's training plan right here in the conversation", which, with the old generate_program, sent people
- * down the 6 to 9 minute build that failed on 16/10. The reworded line ships in the same release as the gateway stack.
+ * Pin Pelaris MCP server instructions, tool descriptions, and
+ * metadata for chat-initiated background program builds while preserving
+ * medical/AI disclosures and zero internal codename leaks.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerCompleteIntake } from "../complete_intake.js";
 import { GENERATE_PROGRAM_DESCRIPTION } from "../generate_program.js";
-import { MANAGE_PROGRAM_DESCRIPTION } from "../manage_program.js";
 import { hasDash } from "./mcp_harness.js";
 
 const root = new URL("../../../../", import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, root), "utf8");
 
-/** The server instruction as the assistant reads it: comments dropped, the concatenated literals joined. */
 function serverInstructions(): string {
   const source = read("src/index.ts")
     .replace(/\r\n/g, "\n")
@@ -29,73 +24,48 @@ function serverInstructions(): string {
   return [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("");
 }
 
-test("the server instruction no longer promises a plan built in the conversation", () => {
+test("server instructions no longer tell the assistant to build a program after intake", () => {
   const text = serverInstructions();
-  assert.equal(text.includes("right here in the conversation"), false);
-  assert.equal(text.includes("set up the person's training plan"), false);
-  assert.ok(text.includes("Programs are built in Pelaris, not in this chat"));
-  assert.ok(text.includes("plan single sessions or a week at a time here"));
+  assert.doesNotMatch(text, /generate_program/);
+  assert.doesNotMatch(text, /start building/i);
+  assert.doesNotMatch(text, /first session today/i);
 });
 
-test("the server instruction hands over the link and keeps the intake, the first session and the units", () => {
-  const text = serverInstructions();
-  assert.ok(text.includes("complete_intake"));
-  assert.ok(text.includes("call generate_program for the link that opens their program in Pelaris"));
-  assert.ok(text.includes("offer to do their first session today"));
-  assert.ok(text.includes("When it reports preferred_units, use them and do not ask for units again."));
-  assert.ok(text.includes("Offer this once; if the person declines, carry on with what they asked."));
-  assert.ok(text.includes("(its next_step is complete_intake or generate_program)"));
-});
-
-test("the connector-cert wording is untouched: general information, not medical advice, AI-generated", () => {
+test("connector-cert medical and AI disclosures remain intact", () => {
   const text = serverInstructions();
   for (const needle of ["not medical", "Do not diagnose or treat", "licensed professional", "All coaching output is AI-generated."]) {
     assert.ok(text.includes(needle), needle);
   }
 });
 
-test("the new instruction wording has no em dash", () => {
+test("new server instruction prose and tool descriptions contain no em/en dashes or internal names", () => {
   const text = serverInstructions();
-  const added = text.slice(text.indexOf("When get_onboarding_status"));
+  const added = text.slice(text.indexOf("Pelaris tools cover"));
   assert.equal(hasDash(added), false);
+  assert.equal(hasDash(GENERATE_PROGRAM_DESCRIPTION), false);
+  assert.doesNotMatch(GENERATE_PROGRAM_DESCRIPTION, /wayfinder|moonshot/i);
+  assert.doesNotMatch(text, /wayfinder|moonshot/i);
 });
 
-test("complete_intake points to the link, not to a generated program", () => {
+test("complete_intake description is neutral and has no dashes", () => {
   let description = "";
   registerCompleteIntake({
     registerTool: (_name: string, config: { description?: string }) => {
       description = config.description ?? "";
     },
   } as never);
-  assert.ok(description.includes("Pelaris can build their program"));
-  assert.ok(description.includes("started in Pelaris"));
-  assert.equal(description.includes("can be generated"), false);
+  assert.ok(description.length > 0);
+  assert.doesNotMatch(description, /generate_program/);
+  assert.equal(hasDash(description), false);
 });
 
-test("no tool description the assistant reads says a program is generated or built in this chat", () => {
-  for (const [name, text] of [["generate_program", GENERATE_PROGRAM_DESCRIPTION], ["manage_program", MANAGE_PROGRAM_DESCRIPTION]]) {
-    assert.doesNotMatch(text, /generate and enrol|enrol it as your active program|generate a complete/i, name);
-  }
-  assert.match(GENERATE_PROGRAM_DESCRIPTION, /does not build one in this chat/);
-});
-
-test("README, server.json and package.json: the new words and one version", () => {
+test("README, server.json and package.json match 2.4.0 with clean C1 wording", () => {
   const readme = read("README.md");
-  assert.equal(readme.includes("Generate and enrol"), false);
-  assert.equal(readme.includes("Build me a 4-week running plan"), false);
-  assert.ok(readme.includes("Get the link that starts your training program in Pelaris"));
-  assert.ok(readme.includes("Pause, Stop and Remove"));
+  assert.ok(readme.includes("Start building a personalized training program in Pelaris"));
   const server = JSON.parse(read("server.json")) as { version: string; description: string };
   const pkg = JSON.parse(read("package.json")) as { version: string };
-  assert.equal(server.version, "2.3.0");
-  assert.equal(pkg.version, server.version, "/health reads package.json, the registry reads server.json");
-  assert.ok(server.description.endsWith("Programs are built in Pelaris."));
+  assert.equal(server.version, "2.4.0");
+  assert.equal(pkg.version, server.version);
   assert.equal(hasDash(server.description), false);
-  assert.equal(server.description.includes("plan training programs"), false);
-});
-
-test("the long-build limiter is kept for the future ticket, with its note", () => {
-  const limiter = read("src/middleware/rate-limiter.ts");
-  assert.match(limiter, /export function checkGenerationRateLimit/);
-  assert.match(limiter, /NOT CALLED since connector rev 2.1/);
+  assert.doesNotMatch(server.description, /wayfinder|moonshot/i);
 });

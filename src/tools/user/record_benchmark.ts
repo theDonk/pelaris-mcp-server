@@ -180,6 +180,8 @@ export function registerRecordBenchmark(server: McpServer): void {
         const result = scrubDocument({
           benchmarkId: core.benchmarkId,
           benchmarkName: params.benchmarkName,
+          // The stored name of a best with no catalogue entry, when the server returns one.
+          ...(typeof core.title === "string" && core.title.length > 0 ? { title: core.title } : {}),
           newValue: core.newValue ?? params.value,
           previousValue,
           unit: params.unit || null,

@@ -8,7 +8,6 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { db } from "../../firestore-client.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
@@ -115,10 +114,18 @@ export function buildDirectProfileUpdates(params: DirectProfileUpdateParams): {
   }
   if (params.poolLength) {
     updates["training_context.pool_length"] = params.poolLength;
+    if (params.poolLength === "25m" || params.poolLength === "50m") {
+      const meters = params.poolLength === "25m" ? 25 : 50;
+      updates["preferences.pool_length_meters"] = meters;
+      updates["intakeSummary.poolLengthMeters"] = meters;
+    }
     updatedFields.push("poolLength");
   }
   if (params.environment) {
     updates["training_context.environment"] = params.environment;
+    updates["preferences.training_environment"] = params.environment;
+    updates["intakeSummary.environment"] = params.environment;
+    updates["intakeSummary.trainingEnvironment"] = params.environment;
     updatedFields.push("environment");
   }
   return { updates, updatedFields };
@@ -180,6 +187,24 @@ export function registerUpdateUserProfile(server: McpServer): void {
         teamSport: teamSportField
           .optional()
           .describe("The sport the athlete plays and when: sport, match days, club training days, recovery, season. Include only what changed."),
+        activities: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(60).optional(),
+              activityId: z.string().min(1).max(60).optional(),
+              state: z.enum(["active", "used_to", "interested"]).optional(),
+              label: z.string().max(80).optional(),
+              sessions_per_week: z.number().int().min(0).max(21).optional(),
+              daysPerWeek: z.number().int().min(0).max(21).optional(),
+              minutes_per_session: z.number().int().min(5).max(360).optional(),
+              focus_targets: z.array(z.string().max(120)).max(5).optional(),
+              targetText: z.string().max(200).optional(),
+            }),
+          )
+          .min(1)
+          .max(10)
+          .optional()
+          .describe("Selected training activities with frequency and target wording."),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: true, title: "Update Profile" },
     },
@@ -206,10 +231,10 @@ export function registerUpdateUserProfile(server: McpServer): void {
           };
         }
 
-        const { updates, updatedFields } = buildDirectProfileUpdates(params);
+        const { updatedFields } = buildDirectProfileUpdates(params);
 
         // Validate at least one field provided
-        const hasUpdates = updatedFields.length > 0 || !!params.teamSport;
+        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities;
 
         if (!hasUpdates) {
           return {
@@ -217,55 +242,60 @@ export function registerUpdateUserProfile(server: McpServer): void {
               type: "text" as const,
               text: JSON.stringify({
                 status: "no_changes",
-                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport).",
+                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities).",
               }, null, 2),
             }],
           };
         }
 
         const profileId = claims.profile_id;
-
-        // Team sport updates route through the backend update_athlete bridge
-        // so its registry validation runs before anything else is written.
-        if (params.teamSport) {
-          const bridged = await callCoreBridge("update_athlete", profileId, { type: "profile", teamSport: params.teamSport });
-          if (!bridged.ok || bridged.result == null) {
-            logToolCall({
-              requestId,
-              tool: "update_user_profile",
-              latencyMs: Date.now() - start,
-              success: false,
-              error: bridged.error ?? "bridge_failed",
-            });
-            return {
-              content: [{ type: "text" as const, text: `Error: ${bridged.error ?? "unknown error"}` }],
-              isError: true,
-            };
-          }
+        const coreInput: Record<string, unknown> = { type: "profile" };
+        if (params.equipment !== undefined) coreInput.equipment = params.equipment;
+        if (params.availableDays !== undefined) coreInput.availableDays = params.availableDays;
+        if (params.sessionsPerWeek !== undefined) coreInput.sessionsPerWeek = params.sessionsPerWeek;
+        if (params.preferredSessionDuration !== undefined) {
+          coreInput.preferredSessionDuration = params.preferredSessionDuration;
         }
+        if (params.preferredUnits !== undefined) coreInput.preferredUnits = params.preferredUnits;
+        if (params.cardioTargetMode !== undefined) coreInput.cardioTargetMode = params.cardioTargetMode;
+        if (params.experienceLevel !== undefined) coreInput.experienceLevel = params.experienceLevel;
+        if (params.poolLength !== undefined) coreInput.poolLength = params.poolLength;
+        if (params.environment !== undefined) coreInput.environment = params.environment;
+        if (params.teamSport !== undefined) coreInput.teamSport = params.teamSport;
+        if (params.activities !== undefined) coreInput.activities = params.activities;
 
-        const onlyTeamSport = !!params.teamSport && updatedFields.length === 0;
-        const profileRef = db.collection("profiles").doc(profileId);
-        const profileDoc = onlyTeamSport ? null : await profileRef.get();
-
-        if (profileDoc && !profileDoc.exists) {
+        const bridged = await callCoreBridge("update_athlete", profileId, coreInput);
+        if (!bridged.ok || bridged.result == null) {
+          logToolCall({
+            requestId,
+            tool: "update_user_profile",
+            latencyMs: Date.now() - start,
+            success: false,
+            error: bridged.error ?? "bridge_failed",
+          });
           return {
-            content: [{ type: "text" as const, text: "Profile not found" }],
+            content: [{ type: "text" as const, text: `Error: ${bridged.error ?? "unknown error"}` }],
             isError: true,
           };
         }
 
-        if (params.teamSport) updatedFields.push("teamSport");
-
-        // Add metadata
-        updates["mcp_updated_at"] = new Date().toISOString();
-
-        // A team-sport-only call has already been written by the core.
-        if (!onlyTeamSport) await profileRef.update(updates);
+        const bridgeResult = bridged.result as {
+          updatedFields?: string[];
+          message?: string;
+        };
+        const resolvedFields = Array.isArray(bridgeResult.updatedFields)
+          ? bridgeResult.updatedFields
+          : [
+              ...updatedFields,
+              ...(params.teamSport ? ["teamSport"] : []),
+              ...(params.activities ? ["activities"] : []),
+            ];
 
         const result = scrubDocument({
-          updatedFields,
-          message: `Profile updated successfully: ${updatedFields.join(", ")}`,
+          updatedFields: resolvedFields,
+          message:
+            bridgeResult.message ??
+            `Profile updated successfully: ${resolvedFields.join(", ")}`,
         });
 
         logToolCall({

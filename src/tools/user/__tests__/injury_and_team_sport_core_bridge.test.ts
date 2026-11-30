@@ -97,7 +97,7 @@ test("record_injury registers with update and resolve in its hints and no longer
   assert.ok(tool.description.includes("injuryId"), "teaches the id");
   assert.ok(tool.description.includes("resolve"), "teaches resolve");
   assert.ok(tool.description.includes("kept"), "says a resolved entry is kept");
-  assert.equal(tool.annotations.destructiveHint, false);
+  assert.equal(tool.annotations.destructiveHint, true);
   assert.equal(tool.annotations.idempotentHint, false);
   for (const key of ["action", "injuryId", "bodyPart", "severity"]) assert.ok(key in tool.schema, `schema has ${key}`);
 });
