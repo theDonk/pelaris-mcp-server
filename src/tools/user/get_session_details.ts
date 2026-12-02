@@ -89,7 +89,7 @@ export function registerGetSessionDetails(server: McpServer): void {
     "get_session_details",
     {
       title: "Get Session Details",
-      description: "View the full details of a workout session: exercises, sets, reps, weights, completion status, feedback, and per-lap/split breakdowns for synced activities (pace, heart rate, cadence, power, or swim strokes for each lap). When an activity recorded two or more laps, importedActuals.laps carries them exactly as the device or app recorded them (SI units; lapsSource says how they were recorded; lapsCapped marks a long list cut to its first laps). sources lists where the data came from, main source first, each with its provider and the recording device when known (deviceName, for example \"Garmin Forerunner 965\"; null when the source names none), naming the app or device that recorded the session. It is empty when nothing synced.",
+      description: "View the full details of a workout session: exercises, sets, reps, weights, completion status, feedback, and per-lap/split breakdowns for synced activities (pace, heart rate, cadence, power, or swim strokes for each lap). When an activity recorded two or more laps, importedActuals.laps carries them exactly as the device or app recorded them (SI units; lapsSource says how they were recorded; lapsCapped marks a long list cut to its first laps). sources lists where the data came from, main source first, each with its provider and the recording device when known (deviceName, for example \"Garmin Forerunner 965\"; null when the source names none), naming the app or device that recorded the session. It is empty when nothing synced. A session marked detailsWithheld was recorded in another app (recordedIn) that does not share details: say a workout was done that day and never guess its type, time or length.",
       inputSchema: {
         sessionId: z.string().describe("The diary session document ID (e.g., session_strength_20260115_143022)"),
       },
@@ -220,6 +220,15 @@ export function registerGetSessionDetails(server: McpServer): void {
           durationMinutes: d.duration_minutes ?? null,
           actualDurationMinutes: d.actual_duration_minutes ?? null,
           completedVia: d.completed_via || null,
+          // A record of a workout done in an app that does not share details: the
+          // model hears that a workout was done and where it was recorded, never a
+          // type, a time or a length. Present only on such a record.
+          ...(d.details_withheld === true
+            ? {
+                detailsWithheld: true,
+                recordedIn: typeof d.recorded_in === "string" && d.recorded_in.trim() ? d.recorded_in.trim() : undefined,
+              }
+            : {}),
           externalUrl: d.external_url || null,
           importedActuals: d.imported_actuals ? {
             elapsedSeconds: d.imported_actuals.elapsedSeconds ?? null,
