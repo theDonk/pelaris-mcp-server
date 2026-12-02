@@ -106,7 +106,7 @@ export const INTAKE_QUESTIONS: readonly IntakeQuestionSpec[] = [
     "key": "events",
     "step": "goal",
     "target": "answers",
-    "type": "event_rows",
+    "type": "repeatable_text_list",
     "selection": "multi",
     "answerShape": "event_rows",
     "label": "Events",
