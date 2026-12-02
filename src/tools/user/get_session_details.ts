@@ -14,6 +14,7 @@ import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 import { sessionSourcesFromLinkedEntries } from "../shared/session_sources.js";
+import { readBlockFormat } from "../shared/core_adapter.js";
 import { mintSignedEntryLink, type HandoffClaimsLike } from "../shared/entry_links.js";
 import { attachCard, cardToolMeta, type CardReply } from "../../cards/card_shell.js";
 import { currentHostProfile, type HostProfile } from "../../cards/host.js";
@@ -165,6 +166,9 @@ export function registerGetSessionDetails(server: McpServer): void {
             structure: block.type ?? null,
             rounds: block.rounds ?? null,
             semanticType: block.semantic_type || null,
+            // Pelaris 1.7 CF1 (PEL-1814): a block against the clock, in the write vocabulary.
+            ...readBlockFormat(block.format),
+            ...(typeof block.drill_instruction === "string" ? { instruction: block.drill_instruction } : {}),
             exercises: exercises.map((ex) => {
               const sets = (ex.sets || []) as Array<Record<string, unknown>>;
               return {
