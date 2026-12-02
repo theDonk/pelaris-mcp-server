@@ -103,113 +103,109 @@ export const INTAKE_QUESTIONS: readonly IntakeQuestionSpec[] = [
     "meaning": "The goal in the athlete's own words. The truest statement of what they want, and it outranks the picks."
   },
   {
-    "key": "event_type",
+    "key": "events",
     "step": "goal",
     "target": "answers",
-    "type": "choice_chips",
-    "selection": "single",
-    "label": "What kind of event?",
-    "options": [
+    "type": "event_rows",
+    "selection": "multi",
+    "answerShape": "event_rows",
+    "label": "Events",
+    "maxItems": 3,
+    "rowFields": [
       {
-        "value": "run",
-        "label": "Run"
+        "key": "event_type",
+        "type": "choice",
+        "label": "What kind of event?",
+        "options": [
+          {
+            "value": "run",
+            "label": "Run"
+          },
+          {
+            "value": "ride",
+            "label": "Ride"
+          },
+          {
+            "value": "swim",
+            "label": "Swim"
+          },
+          {
+            "value": "triathlon",
+            "label": "Triathlon"
+          },
+          {
+            "value": "hyrox",
+            "label": "HYROX"
+          },
+          {
+            "value": "crossfit_comp",
+            "label": "CrossFit comp"
+          },
+          {
+            "value": "swimrun",
+            "label": "Swimrun"
+          },
+          {
+            "value": "team_sport_fixture",
+            "label": "Team sport fixture"
+          },
+          {
+            "value": "other",
+            "label": "Other"
+          }
+        ],
+        "meaning": "The kind of event the athlete is training for. Decides which sports and energy systems the plan builds toward."
       },
       {
-        "value": "ride",
-        "label": "Ride"
+        "key": "event_format",
+        "type": "text",
+        "label": "Distance or division",
+        "meaning": "The distance or division of the event, as picked or typed (10 km, Olympic, Doubles). Sets how long and how hard the event is."
       },
       {
-        "value": "swim",
-        "label": "Swim"
+        "key": "event_name",
+        "type": "text",
+        "label": "Event name",
+        "meaning": "The name of the event. Lets the coach talk about it by name."
       },
       {
-        "value": "triathlon",
-        "label": "Triathlon"
+        "key": "event_distance",
+        "type": "text",
+        "label": "Distance",
+        "meaning": "What the event is, as one line (10 km, Olympic triathlon, HYROX Doubles, 100 km ride). The kind and the distance or division together."
       },
       {
-        "value": "hyrox",
-        "label": "HYROX"
+        "key": "event_date",
+        "type": "iso_date",
+        "label": "Event date",
+        "meaning": "The day of the event, as an ISO date. Sets how many weeks the plan has and when it peaks and tapers."
       },
       {
-        "value": "crossfit_comp",
-        "label": "CrossFit comp"
+        "key": "event_target_value",
+        "type": "number",
+        "label": "Goal time or target",
+        "meaning": "The result the athlete wants at the event. A goal time is stored in seconds. Sets the paces the plan trains."
       },
       {
-        "value": "swimrun",
-        "label": "Swimrun"
-      },
-      {
-        "value": "team_sport_fixture",
-        "label": "Team sport fixture"
-      },
-      {
-        "value": "other",
-        "label": "Other"
+        "key": "event_target_metric",
+        "type": "choice",
+        "label": "What the target measures",
+        "options": [
+          {
+            "value": "time",
+            "label": "Finish time"
+          }
+        ],
+        "legacyValues": [
+          "time_seconds",
+          "distance_m",
+          "weight_kg",
+          "other"
+        ],
+        "meaning": "What the event target measures. The app stores a goal time, so the target value is seconds."
       }
     ],
-    "meaning": "The kind of event the athlete is training for. Decides which sports and energy systems the plan builds toward."
-  },
-  {
-    "key": "event_format",
-    "step": "goal",
-    "target": "answers",
-    "type": "text_prompt",
-    "label": "Distance or division",
-    "meaning": "The distance or division of the event, as picked or typed (10 km, Olympic, Doubles). Sets how long and how hard the event is."
-  },
-  {
-    "key": "event_name",
-    "step": "goal",
-    "target": "answers",
-    "type": "text_prompt",
-    "label": "Event name",
-    "meaning": "The name of the event. Lets the coach talk about it by name."
-  },
-  {
-    "key": "event_distance",
-    "step": "goal",
-    "target": "answers",
-    "type": "text_prompt",
-    "label": "Distance",
-    "meaning": "What the event is, as one line (10 km, Olympic triathlon, HYROX Doubles, 100 km ride). The kind and the distance or division together."
-  },
-  {
-    "key": "event_date",
-    "step": "goal",
-    "target": "answers",
-    "type": "text_prompt",
-    "valueType": "iso_date",
-    "label": "Event date",
-    "meaning": "The day of the event, as an ISO date. Sets how many weeks the plan has and when it peaks and tapers."
-  },
-  {
-    "key": "event_target_value",
-    "step": "goal",
-    "target": "answers",
-    "type": "number_card",
-    "label": "Goal time or target",
-    "meaning": "The result the athlete wants at the event. A goal time is stored in seconds. Sets the paces the plan trains."
-  },
-  {
-    "key": "event_target_metric",
-    "step": "goal",
-    "target": "answers",
-    "type": "choice_chips",
-    "selection": "single",
-    "label": "What the target measures",
-    "options": [
-      {
-        "value": "time",
-        "label": "Finish time"
-      }
-    ],
-    "legacyValues": [
-      "time_seconds",
-      "distance_m",
-      "weight_kg",
-      "other"
-    ],
-    "meaning": "What the event target measures. The app stores a goal time, so the target value is seconds."
+    "meaning": "Every event the athlete is training for, one row each: a distance by a date. A row with no date is a goal to work toward, not an event. Which event leads and how the plan builds between them is the coach's judgement."
   },
   {
     "key": "activities",
