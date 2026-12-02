@@ -97,6 +97,48 @@ export const coreWriteExerciseSchema = z.object({
   notes: z.string().max(500).optional().describe("Exercise-specific notes"),
 });
 
+/**
+ * Pelaris 1.7 CF1 (PEL-1814): the block format fields, mirrored from the Pelaris server's
+ * `models/block_format.ts` (BLOCK_FORMAT_SCHEMA_FIELDS and BLOCK_FORMAT_LIMITS). Four kinds chosen by
+ * the clock and the score, never by a sport: for_time, amrap, emom, intervals ("none": no clock).
+ * Rounds are the block's own `rounds`. The server's `blockFormatOf` is the one validator: a value it
+ * cannot use drops only that field.
+ */
+export const BLOCK_FORMAT_KINDS = ["for_time", "amrap", "emom", "intervals"] as const;
+export const BLOCK_FORMAT_SCORES = ["time", "rounds_reps", "reps", "distance_m", "calories", "load_kg", "none"] as const;
+export const BLOCK_FORMAT_WRITE_FIELDS = {
+  format: z.enum(["none", ...BLOCK_FORMAT_KINDS]).optional()
+    .describe("The block's clock when it is done against the clock: for_time (the time is the score; give timeCapMin), amrap (the work done is the score; give timeCapMin, list one round), emom (give intervalSec and rounds, list one interval), intervals (give workSec, restSec and rounds). For a race or simulation (HYROX, an obstacle race, DEKA) list each run and station in order and set splits."),
+  formatName: z.string().max(60).optional().describe("The workout's name when it has one ('Fran', 'Half HYROX simulation')"),
+  formatScore: z.enum(BLOCK_FORMAT_SCORES).optional().describe("What is scored when not the kind's own: calories, distance_m, reps or load_kg for an AMRAP"),
+  timeCapMin: z.number().min(1).max(240).optional().describe("Time cap in minutes (for_time, amrap)"),
+  intervalSec: z.number().int().min(10).max(600).optional().describe("EMOM interval in seconds (60 = every minute)"),
+  workSec: z.number().int().min(1).max(3600).optional().describe("Intervals: seconds of work"),
+  restSec: z.number().int().min(1).max(3600).optional().describe("Intervals: seconds of rest"),
+  splits: z.boolean().optional().describe("True when each exercise is a part with its own split (a race simulation)"),
+  rules: z.string().max(160).optional().describe("Standards and penalties ('30 burpees for any obstacle you fail')"),
+  scaling: z.string().max(160).optional().describe("The easier option"),
+};
+
+/** A stored block format, read back in the write vocabulary (reads teach what writes accept). */
+export function readBlockFormat(stored: unknown): Record<string, unknown> {
+  if (stored == null || typeof stored !== "object") return {};
+  const f = stored as Record<string, unknown>;
+  if (typeof f.kind !== "string" || !(BLOCK_FORMAT_KINDS as readonly string[]).includes(f.kind)) return {};
+  const out: Record<string, unknown> = { format: f.kind };
+  if (typeof f.name === "string") out.formatName = f.name;
+  if (typeof f.score === "string") out.formatScore = f.score;
+  if (typeof f.time_cap_sec === "number") out.timeCapMin = f.time_cap_sec / 60;
+  if (typeof f.interval_sec === "number") out.intervalSec = f.interval_sec;
+  if (typeof f.work_sec === "number") out.workSec = f.work_sec;
+  if (typeof f.rest_sec === "number") out.restSec = f.rest_sec;
+  if (typeof f.rounds === "number") out.formatRounds = f.rounds;
+  if (f.splits === true) out.splits = true;
+  if (typeof f.rules === "string") out.rules = f.rules;
+  if (typeof f.scaling === "string") out.scaling = f.scaling;
+  return out;
+}
+
 export const coreWriteBlockSchema = z.object({
   semanticType: z
     .enum(["warm_up", "main", "cool_down", "drill", "accessory"])
@@ -119,6 +161,9 @@ export const coreWriteBlockSchema = z.object({
     .optional()
     .describe("Equipment annotations for the block (swim: 'pull buoy', 'fins', 'kickboard')"),
   exercises: z.array(coreWriteExerciseSchema).min(1).max(30).describe("Exercises within the block (max 30)"),
+  // Pelaris 1.7 CF1 (PEL-1814): a block against the clock, the same flat fields the Pelaris program
+  // writer uses. Optional; the server validates them (one validator) and writes the format's words.
+  ...BLOCK_FORMAT_WRITE_FIELDS,
 });
 
 /** Ready-to-register optional blocks[] field for the write-tool schemas.
