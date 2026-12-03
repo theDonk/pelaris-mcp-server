@@ -16,7 +16,7 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 
 const VALID_TOOL_NAMES = [
   "get_training_context", "get_active_program", "get_session_details",
-  "get_benchmarks", "get_body_analysis", "search_engine_resources",
+  "get_benchmarks", "get_body_analysis", "get_exercise_history", "search_engine_resources",
   "get_coach_insight", "get_onboarding_status",
   "generate_weekly_plan", "modify_training_session", "log_workout",
   "swap_exercise", "update_user_profile", "add_injury",

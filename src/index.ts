@@ -39,6 +39,7 @@ import { registerGetIntakeQuestions } from "./tools/user/get_intake_questions.js
 // longer imported here. See the "User coaching tools" comment further
 // down, right above its former registration call site.
 import { registerResolveExerciseIds } from "./tools/user/resolve_exercise_ids.js";
+import { registerGetExerciseHistory } from "./tools/user/get_exercise_history.js";
 import { registerRunCalculator } from "./tools/user/run_calculator.js";
 import { registerScanBodyPhotos } from "./tools/user/scan_body_photos.js";
 
@@ -260,6 +261,8 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     // Exercise-id preflight: read tool that teaches the write vocabulary
     // (resolve names -> canonical exerciseId -> pass to write tools).
     registerResolveExerciseIds(server);
+    // 1.7 N33: one exercise's history, and a starting weight for a lift the athlete has never logged.
+    registerGetExerciseHistory(server);
     // Sports science calculators: free to run, saved on plans that include saving.
     registerRunCalculator(server);
     // Body scan from photos added to the chat. Stands alone: this one line registers it.

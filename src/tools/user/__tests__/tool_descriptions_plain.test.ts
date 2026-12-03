@@ -14,6 +14,7 @@ import { registerSearchEngineResources } from "../search_engine_resources.js";
 import { registerGetCoachInsight } from "../get_coach_insight.js";
 import { registerGetOnboardingStatus } from "../get_onboarding_status.js";
 import { registerResolveExerciseIds } from "../resolve_exercise_ids.js";
+import { registerGetExerciseHistory } from "../get_exercise_history.js";
 import { registerRunCalculator } from "../run_calculator.js";
 import { registerScanBodyPhotos } from "../scan_body_photos.js";
 import { GENERATE_PROGRAM_INPUT, registerGenerateProgram } from "../generate_program.js";
@@ -53,7 +54,7 @@ function listedTools(): Map<string, string> {
   for (const register of [
     registerGetTrainingContext, registerGetActiveProgram, registerGetSessionDetails, registerGetBenchmarks,
     registerGetBodyAnalysis, registerSearchEngineResources, registerGetCoachInsight, registerGetOnboardingStatus,
-    registerResolveExerciseIds, registerRunCalculator, registerScanBodyPhotos, registerGenerateProgram,
+    registerResolveExerciseIds, registerGetExerciseHistory, registerRunCalculator, registerScanBodyPhotos, registerGenerateProgram,
     registerCompleteIntake, registerModifyTrainingSession, registerLogWorkout, registerSwapExercise,
     registerUpdateUserProfile, registerAddInjury, registerLogCoachFeedback, registerCreatePlannedSession,
     registerDeleteSession, registerLogCompletedSession, registerUpdateSession, registerRecordBenchmark,
