@@ -136,7 +136,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
     "update_profile",
     {
       title: "Update Profile",
-      description: "Update your training preferences — equipment, available days, session duration, experience level, and more.",
+      description: "Update your training preferences, equipment, available days, session duration, experience level, and more.",
       inputSchema: {
         equipment: z
           .array(z.enum(VALID_EQUIPMENT))

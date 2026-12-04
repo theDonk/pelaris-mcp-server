@@ -14,17 +14,17 @@ import { runWithConnectorFacts } from "./connector/connector_use.js";
 import { serverInfo } from "./server_info.js";
 import { mountWebhookRoutes } from "./webhooks/proxy.js";
 
-// Single source of truth for version — reads from package.json
+// Single source of truth for version, reads from package.json
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8"));
 const VERSION: string = pkg.version;
 
-// Admin tools (existing — static bearer token auth)
+// Admin tools (existing, static bearer token auth)
 import { registerResearchTools } from "./tools/research.js";
 import { registerPipelineTools } from "./tools/pipeline.js";
 import { registerFeedbackTools } from "./tools/feedback.js";
 import { registerProfileTools } from "./tools/profiles.js";
 
-// User coaching tools (new — OAuth-scoped)
+// User coaching tools (new, OAuth-scoped)
 import { registerGetTrainingContext } from "./tools/user/get_training_context.js";
 import { registerGetActiveProgram } from "./tools/user/get_active_program.js";
 import { registerGetSessionDetails } from "./tools/user/get_session_details.js";
@@ -45,7 +45,7 @@ import { registerScanBodyPhotos } from "./tools/user/scan_body_photos.js";
 // User write tools (OAuth-scoped)
 // generate_weekly_plan (src/tools/user/generate_weekly_plan.ts) is RETIRED
 // (GL-I16, Spring Tide 1.2.0, 16/09/2026) and deliberately no longer
-// imported here — see the "User write tools" comment further down, right
+// imported here, see the "User write tools" comment further down, right
 // above its former registration call site.
 import { registerGenerateProgram } from "./tools/user/generate_program.js";
 import { registerCompleteIntake } from "./tools/user/complete_intake.js";
@@ -61,7 +61,7 @@ import { registerDeleteSession } from "./tools/user/delete_session.js";
 import { registerLogCompletedSession } from "./tools/user/log_completed_session.js";
 import { registerUpdateSession } from "./tools/user/update_session.js";
 
-// User tools — coach-parity (PEL-XX)
+// User tools, coach-parity (PEL-XX)
 import { registerRecordBenchmark } from "./tools/user/record_benchmark.js";
 import { registerCheckIn } from "./tools/user/check_in.js";
 import { registerManageGoals } from "./tools/user/manage_goals.js";
@@ -102,7 +102,7 @@ app.get("/.well-known/openai-apps-challenge", (_req, res) => {
   res.type("text/plain").send("zbLSUJf6Kge9PIshQ5An4F-NPfXEad4cmKH7XMdZSAk");
 });
 
-// Favicon — serve Pelaris logo
+// Favicon, serve Pelaris logo
 import path from "path";
 app.get("/favicon.ico", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "favicon.png"), {
@@ -132,7 +132,7 @@ app.get("/authorize", (req, res) => {
 const OAUTH_BASE = "https://australia-southeast1-wayfinder-ai-fitness.cloudfunctions.net/mcpOAuthServer";
 const MCP_SERVER_URL = "https://api.pelaris.io";
 
-// RFC 8414 — Authorization Server Metadata
+// RFC 8414, Authorization Server Metadata
 // CRITICAL: issuer and all endpoints must be on the MCP server domain.
 // Claude derives the AS metadata URL from the issuer by stripping the path
 // and fetching /.well-known/oauth-authorization-server on that domain.
@@ -155,10 +155,10 @@ app.get("/.well-known/oauth-authorization-server", (_req, res) => {
   });
 });
 
-// RFC 9728 — Protected Resource Metadata
+// RFC 9728, Protected Resource Metadata
 // Both the root and path-aware documents advertise the SAME canonical resource
 // (`${MCP_SERVER_URL}/mcp`). The only protected endpoint is POST /mcp, and the
-// token `aud` is bound to that exact string — advertising the bare origin here
+// token `aud` is bound to that exact string, advertising the bare origin here
 // (which also equals the issuer) would conflate the AS and RS identifiers and
 // weaken the audience binding (RFC 8707). Keep both consistent.
 app.get("/.well-known/oauth-protected-resource", (_req, res) => {
@@ -186,7 +186,7 @@ app.get("/.well-known/oauth-protected-resource/mcp", (_req, res) => {
   });
 });
 
-// MCP endpoint — stateless mode (fresh server per request)
+// MCP endpoint, stateless mode (fresh server per request)
 app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", rateLimiter), async (req: McpAuthenticatedRequest, res) => {
   // The protocol-log middleware's id, so this request's lines join its mcp_request line.
   const requestId = mcpRequestIdFor(res);
@@ -213,10 +213,10 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     const server = new McpServer(serverInfo(VERSION), {
       // Server-level framing the client reads. Establishes Pelaris as a
       // fitness/wellness coaching tool (general information, NOT medical advice)
-      // and discloses AI-generated output — connector-cert requirement (no
+      // and discloses AI-generated output, connector-cert requirement (no
       // tailored medical advice + AI disclosure).
       instructions:
-        "Pelaris provides AI-assisted fitness and training coaching — general " +
+        "Pelaris provides AI-assisted fitness and training coaching, general " +
         "training information and personalised training plans, not medical, " +
         "diagnostic, or therapeutic advice. Do not diagnose or treat. If a user " +
         "reports pain, injury, or health symptoms, recommend they consult a " +
@@ -296,7 +296,7 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     registerRecordBenchmark(server);
     registerCheckIn(server);
     registerManageGoals(server);
-    // Read-only companion to manage_goals (cert polish — DESIGN.md Item 3).
+    // Read-only companion to manage_goals (cert polish, DESIGN.md Item 3).
     // manage_goals{action:"list"} remains as a deprecated alias to this logic.
     registerListGoals(server);
     registerManageProgram(server);
@@ -315,7 +315,7 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     registerBenchmarkCheckInPrompt(server);
 
     const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, // stateless — no session management
+      sessionIdGenerator: undefined, // stateless, no session management
       // Return a single application/json JSON-RPC response instead of an SSE
       // stream. This server does no server->client streaming (GET/DELETE=405),
       // and a Fastly CDN fronts api.pelaris.io that buffers text/event-stream,
@@ -345,11 +345,11 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
 
 // Handle GET and DELETE on /mcp (required by Streamable HTTP spec)
 app.get("/mcp", verifyBearerToken, async (_req, res) => {
-  res.status(405).json({ error: "Method not allowed — use POST for stateless mode" });
+  res.status(405).json({ error: "Method not allowed, use POST for stateless mode" });
 });
 
 app.delete("/mcp", verifyBearerToken, async (_req, res) => {
-  res.status(405).json({ error: "Method not allowed — stateless mode, no sessions to close" });
+  res.status(405).json({ error: "Method not allowed, stateless mode, no sessions to close" });
 });
 
 app.listen(PORT, () => {

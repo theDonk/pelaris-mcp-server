@@ -1,6 +1,6 @@
 # Pelaris MCP Server
 
-AI fitness coaching through any MCP-compatible AI assistant. Plan training, log workouts, track benchmarks, manage goals, and get coaching insights — all through natural conversation.
+AI fitness coaching through any MCP-compatible AI assistant. Plan training, log workouts, track benchmarks, manage goals, and get your coach's note for the day, all through natural conversation.
 
 **[Website](https://pelaris.io)** · **[Integrations Guide](https://pelaris.io/integrations)** · **[How It Works](https://pelaris.io/how-it-works)** · **[Methodology](https://pelaris.io/methodology)**
 
@@ -31,7 +31,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 | `get_benchmarks` | View benchmark values, progress history, and trends |
 | `get_body_analysis` | View body composition data and measurement trends |
 | `search_training_resources` | Search curated training articles and resources |
-| `get_coach_insight` | Get data-driven coaching insights based on your training |
+| `get_coach_insight` | The note your Pelaris coach wrote for you today |
 | `get_onboarding_status` | Check profile setup completion status, and how many intake questions are still missing |
 | `get_intake_questions` | The Pelaris intake questions: what is answered, what is missing, and the keys and values complete_intake takes |
 | `get_weekly_debrief` | View weekly training summary and coaching focus |

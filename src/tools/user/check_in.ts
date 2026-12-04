@@ -25,7 +25,7 @@ export function registerCheckIn(server: McpServer): void {
     "daily_check_in",
     {
       title: "Daily Check-In",
-      description: "Log how you're feeling today — readiness, soreness, sleep, and mood. Your coach uses this to adapt upcoming sessions.",
+      description: "Log how you're feeling today, readiness, soreness, sleep, and mood. Your coach uses this to adapt upcoming sessions.",
       inputSchema: {
         readiness: z
           .number()
@@ -121,7 +121,7 @@ export function registerCheckIn(server: McpServer): void {
         } else if (params.soreness != null && params.soreness >= 8) {
           coachingNote = "High soreness detected. Focus on the muscle groups that aren't affected, or do light movement and stretching.";
         } else if (params.sleepQuality != null && params.sleepQuality <= 3) {
-          coachingNote = "Poor sleep affects recovery and performance. Consider a lighter session today and prioritize sleep tonight.";
+          coachingNote = "Poor sleep affects recovery and performance. Consider a lighter session today and prioritise sleep tonight.";
         }
 
         const result = scrubDocument({
@@ -132,7 +132,7 @@ export function registerCheckIn(server: McpServer): void {
           mood: params.mood ?? null,
           coachingNote,
           status: "recorded",
-          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${coachingNote ? " — coach note attached" : ""}`,
+          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${coachingNote ? ", coach note attached" : ""}`,
         });
 
         logToolCall({
