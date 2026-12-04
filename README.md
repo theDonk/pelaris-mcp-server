@@ -55,7 +55,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 | `update_profile` | Update equipment, availability, and preferences |
 | `send_feedback` | Submit coaching quality feedback |
 | `record_benchmark` | Record a benchmark value with history tracking |
-| `daily_check_in` | Log daily readiness, soreness, and sleep quality |
+| `daily_check_in` | Log daily readiness, soreness, and sleep quality; the reply carries your coach's notes for today when there are any |
 | `manage_goals` | Create, update, or complete training goals |
 | `manage_program` | Set a program aside: removes one you have not started, and points you to Pause, Stop and Remove in the app for the rest |
 
