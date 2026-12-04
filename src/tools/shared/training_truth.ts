@@ -143,7 +143,7 @@ export interface TruthInput {
   /** Any date (YYYY-MM-DD) inside the week to count. */
   weekDate?: string;
   includeDebrief?: boolean;
-  /** Ask for today's coach note (U6b). Counts as an open: the backend writes it if there is none yet. */
+  /** Ask for today's coach note. Counts as an open: the backend writes it if there is none yet. */
   include_brief?: boolean;
 }
 
