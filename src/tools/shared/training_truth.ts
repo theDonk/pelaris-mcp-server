@@ -133,6 +133,8 @@ export interface TrainingTruth {
   weekCounts: TruthWeekCounts | null;
   primaryQueueId: string | null;
   programs: TruthProgram[];
+  /** The athlete's usual exercise per movement family, from the core (absent from an older core). */
+  usualExercises?: Array<{ family: string; familyLabel: string; exerciseName: string }>;
   debrief?: TruthDebrief;
   debriefIsForWeek?: boolean;
 }
