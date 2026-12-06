@@ -3,7 +3,7 @@
  * Scope: training:write
  *
  * Finds exercise alternatives based on muscle group / movement pattern.
- * Can suggest 3 alternatives or auto-apply a swap.
+ * Suggests alternatives from the same movement family first, or applies a swap.
  *
  * Migrated onto the coreToolsBridge (WS1.1 wave 2, exercise naming plan
  * 02/07/2026): the direct Firestore body and the local alternatives map are
@@ -70,6 +70,8 @@ interface CoreSwapSuggestion {
   exerciseName?: string;
   exerciseId?: string;
   rationale?: string;
+  /** "family" (same movement family) or "other" (no family); the server's, passed through as sent. */
+  group?: string;
 }
 
 /**
@@ -104,6 +106,7 @@ export function mapCoreSwapOutput(
       name: alt.exerciseName,
       ...(alt.exerciseId ? { exerciseId: alt.exerciseId } : {}),
       rationale: alt.rationale,
+      ...(alt.group !== undefined ? { group: alt.group } : {}),
     })) :
     [];
 
@@ -113,6 +116,8 @@ export function mapCoreSwapOutput(
     original: params.exerciseName,
     reason,
     alternatives,
+    // The family's size, from the server only: absent means no family, never a default.
+    ...(core.familySize !== undefined ? { familySize: core.familySize } : {}),
     message: core.message,
   };
 }
@@ -122,9 +127,10 @@ export function registerSwapExercise(server: McpServer): void {
     "swap_exercise",
     {
       title: "Swap Exercise",
-      description: "Find alternative exercises with rationale, or swap an exercise in a planned session. Returns 3 " +
-        "suggestions based on movement pattern; set autoApply=true to apply the top suggestion, or pass " +
-        "replacementName to name a specific replacement.",
+      description: "Find alternative exercises with rationale, or swap an exercise in a planned session. " +
+        "Swaps are offered from the same movement family first, with the athlete's usual exercise for that family " +
+        "marked, and familySize says how many the family holds. Set autoApply=true to apply the top suggestion when " +
+        "it is the athlete's usual or one they have logged, or pass replacementName to name a specific replacement.",
       inputSchema: {
         sessionId: z
           .string()
