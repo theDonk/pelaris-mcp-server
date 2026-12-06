@@ -1,5 +1,5 @@
 /**
- * Ownership verification helpers — H-03 (Cluster 02 / Open Water audit).
+ * Ownership verification helpers, H-03 (Cluster 02 / Open Water audit).
  *
  * MCP write tools historically scoped queries by `claims.profile_id` (which
  * structurally blocks cross-tenant IDOR), but accepted user-supplied
@@ -51,7 +51,7 @@ function logOnlyMode(): boolean {
 function maybeThrow(error: OwnershipError): never | void {
   if (logOnlyMode()) {
     console.warn(
-      `[ownership][LOG_ONLY] would deny: ${error.code} — ${error.message}`,
+      `[ownership][LOG_ONLY] would deny: ${error.code}, ${error.message}`,
     );
     return; // soft-launch: do not throw
   }
@@ -84,7 +84,7 @@ export async function verifySessionOwnership(
       `Session "${sessionId}" not found. Use get_training_overview to list your active sessions.`,
     );
     maybeThrow(err);
-    // In LOG_ONLY mode the caller still needs *some* shape — but a missing doc
+    // In LOG_ONLY mode the caller still needs *some* shape, but a missing doc
     // genuinely cannot proceed. Throw regardless, since downstream code would
     // fault anyway trying to read fields off a non-existent doc.
     throw err;
@@ -112,7 +112,7 @@ export async function verifySessionOwnership(
   if (!activeQueueIds.has(originQueueId)) {
     const err = new OwnershipError(
       "session_not_owned",
-      `Session "${sessionId}" belongs to a program that is no longer active. Archived programs can't be modified — use get_training_overview to see active sessions.`,
+      `Session "${sessionId}" belongs to a program that is no longer active. Archived programs can't be modified, use get_training_overview to see active sessions.`,
     );
     maybeThrow(err);
     // LOG_ONLY: continue with the data so we can observe what would have

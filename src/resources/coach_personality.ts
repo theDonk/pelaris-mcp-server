@@ -26,7 +26,7 @@ const FORMATTING_GUIDANCE = {
       "Reference the specific data points (weights, times, distances, dates) that appear in the tool results when they are available.",
     units:
       "Present weights and distances in the unit the user's profile indicates (preferredUnits: metric or imperial). Use what the data and profile specify rather than converting silently.",
-    dateFormat: "Use the Australian date format, DD/MM/YYYY.",
+    dateFormat: "Write dates like \"Sun 4 Oct\". Add the year when it is not this year.",
     brevity: "Keep responses concise and lead with the answer the user asked for.",
   },
 };

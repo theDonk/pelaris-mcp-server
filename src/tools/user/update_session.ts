@@ -51,7 +51,7 @@ export function registerUpdateSession(server: McpServer): void {
     "update_session",
     {
       title: "Update Session",
-      description: "Update an existing session with corrected or additional data — title, focus, duration, status, RPE, feedback, exercises, or coach notes.",
+      description: "Update an existing session with corrected or additional data, title, focus, duration, status, RPE, feedback, exercises, or coach notes.",
       inputSchema: {
         sessionId: z
           .string()

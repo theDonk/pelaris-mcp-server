@@ -21,7 +21,7 @@ export function registerSearchEngineResources(server: McpServer): void {
       title: "Search Training Resources",
       description: "Search the curated library of coaching articles, videos, and guides. Find resources by topic, sport, or training goal.",
       inputSchema: {
-        query: z.string().describe("Search query — topic, sport, goal, or keyword (e.g., 'swimming technique', 'recovery', 'strength periodization')"),
+        query: z.string().describe("Search query, topic, sport, goal, or keyword (e.g., 'swimming technique', 'recovery', 'strength periodization')"),
         category: z.string().optional().describe("Filter by category: fuel, recover, learn, prepare"),
         sport: z.string().optional().describe("Filter by sport: strength, running, swimming, cycling, triathlon"),
       },
@@ -40,7 +40,7 @@ export function registerSearchEngineResources(server: McpServer): void {
           };
         }
 
-        // Build query — Firestore doesn't support full-text search,
+        // Build query, Firestore doesn't support full-text search,
         // so we fetch active resources and filter client-side
         let firestoreQuery: FirebaseFirestore.Query = db.collection("engine_resources")
           .where("active", "==", true);

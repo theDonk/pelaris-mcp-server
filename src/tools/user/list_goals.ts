@@ -3,7 +3,7 @@
  * Scope: training:read OR training:write
  *
  * Read-only listing of the user's training goals. Split out of manage_goals
- * (connector-cert polish — DESIGN.md Item 3) so the read surface is no longer
+ * (connector-cert polish, DESIGN.md Item 3) so the read surface is no longer
  * gated behind a destructiveHint:true write tool. The write actions
  * (create/update/complete) stay on manage_goals.
  *
@@ -76,7 +76,7 @@ export function registerListGoals(server: McpServer): void {
     "list_goals",
     {
       title: "List Goals",
-      description: "List your training goals — race events, body composition targets, and performance milestones — with completion status and linked benchmarks.",
+      description: "List your training goals, race events, body composition targets, and performance milestones, with completion status and linked benchmarks.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, title: "List Goals" },
     },

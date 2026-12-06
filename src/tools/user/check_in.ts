@@ -4,6 +4,11 @@
  *
  * Records a daily readiness check-in. Writes to the checkins subcollection
  * with a deterministic document ID to prevent duplicates for the same day.
+ *
+ * The reply carries the coach's STORED notes for today (the ones get_coach_insight
+ * reads), never a line made by a fixed rule. Four rule-made notes (very low readiness,
+ * below-average readiness, high soreness, poor sleep) were retired on Brad's named yes,
+ * Sat 5 Dec 2026. A check-in never waits on the coach: no note is written here.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -14,18 +19,32 @@ import { getRequestAuth } from "../../request-context.js";
 import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
 import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
+import { readTrainingTruth, type TruthReader } from "../shared/training_truth.js";
 
 const VALID_MOODS = [
   "great", "good", "okay", "tired", "stressed", "sore",
   "motivated", "flat", "anxious", "energetic", "recovered",
 ] as const;
 
-export function registerCheckIn(server: McpServer): void {
+/** The writes and reads this tool makes, injectable for tests. */
+export interface CheckInDeps {
+  write?: (profileId: string, docId: string, data: Record<string, unknown>) => Promise<void>;
+  truth?: TruthReader;
+}
+
+async function writeCheckin(profileId: string, docId: string, data: Record<string, unknown>): Promise<void> {
+  // Use set with merge to handle idempotent re-check-ins on the same day
+  await profileSubcollection(profileId, "checkins").doc(docId).set(data, { merge: true });
+}
+
+export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void {
+  const write = deps.write ?? writeCheckin;
+  const readTruth = deps.truth ?? readTrainingTruth;
   server.registerTool(
     "daily_check_in",
     {
       title: "Daily Check-In",
-      description: "Log how you're feeling today — readiness, soreness, sleep, and mood. Your coach uses this to adapt upcoming sessions.",
+      description: "Log how you're feeling today, readiness, soreness, sleep, and mood. Your coach uses this to adapt upcoming sessions. The reply carries your coach's notes for today, in the coach's words, when there are any.",
       inputSchema: {
         readiness: z
           .number()
@@ -85,8 +104,6 @@ export function registerCheckIn(server: McpServer): void {
         const profileId = claims.profile_id;
         const today = new Date().toISOString().split("T")[0];
         const docId = `checkin_daily_${today.replace(/-/g, "")}`;
-        const checkinsCol = profileSubcollection(profileId, "checkins");
-        const docRef = checkinsCol.doc(docId);
 
         const now = new Date();
         const periodStart = new Date(`${today}T00:00:00.000Z`);
@@ -109,19 +126,14 @@ export function registerCheckIn(server: McpServer): void {
           source: "mcp",
         };
 
-        // Use set with merge to handle idempotent re-check-ins on the same day
-        await docRef.set(checkinData, { merge: true });
+        await write(profileId, docId, checkinData);
 
-        // Generate coaching note for low readiness
-        let coachingNote: string | null = null;
-        if (params.readiness <= 3) {
-          coachingNote = "Readiness is very low today. Consider active recovery, mobility work, or a rest day. Pushing through fatigue accumulates debt.";
-        } else if (params.readiness <= 5) {
-          coachingNote = "Readiness is below average. Consider reducing intensity or volume today. Listen to your body.";
-        } else if (params.soreness != null && params.soreness >= 8) {
-          coachingNote = "High soreness detected. Focus on the muscle groups that aren't affected, or do light movement and stretching.";
-        } else if (params.sleepQuality != null && params.sleepQuality <= 3) {
-          coachingNote = "Poor sleep affects recovery and performance. Consider a lighter session today and prioritize sleep tonight.";
+        // The coach's stored notes for today, in the coach's words. A failed read, or a token
+        // without coach:read, never fails the check-in: the notes are simply left out.
+        let notes: { label: string; headline: string; text: string }[] = [];
+        if (hasScope(claims.scope, "coach:read")) {
+          const truth = await readTruth(profileId, { include_brief: true }).catch(() => null);
+          notes = (truth?.brief?.notes ?? []).map((n) => ({ label: n.label, headline: n.headline ?? "", text: n.text }));
         }
 
         const result = scrubDocument({
@@ -130,9 +142,9 @@ export function registerCheckIn(server: McpServer): void {
           soreness: params.soreness ?? null,
           sleepQuality: params.sleepQuality ?? null,
           mood: params.mood ?? null,
-          coachingNote,
+          notes,
           status: "recorded",
-          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${coachingNote ? " — coach note attached" : ""}`,
+          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${notes.length > 0 ? ", the coach's notes for today are attached" : ""}`,
         });
 
         logToolCall({
