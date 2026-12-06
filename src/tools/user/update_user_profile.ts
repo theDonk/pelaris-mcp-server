@@ -55,6 +55,29 @@ export const teamSportField = z
   })
   .strict();
 
+/**
+ * The athlete's usual exercise for one movement family. The wayfinder core owns the family
+ * list and resolves the name inside that family, so this schema holds no vocabulary of its own:
+ * an unknown family or a name outside the family is refused there and nothing is written.
+ */
+export const usualExerciseField = z
+  .object({
+    family: z
+      .string()
+      .min(1)
+      .max(40)
+      .describe(
+        "The movement family: squat, lunge, hinge, hip_thrust, bench_press, overhead_press, push_up, dip, row, pull_up, curl, triceps_extension, lateral_raise, calf_raise, carry, or core.",
+      ),
+    exerciseName: z
+      .string()
+      .min(1)
+      .max(120)
+      .nullable()
+      .describe("The exercise they like to train for that movement, e.g. 'Goblet Squat'. null when they say they have no usual."),
+  })
+  .strict();
+
 /** Cardio target basis options stored on preferences.cardio_target_mode. */
 export const CARDIO_TARGET_MODES = ["pace", "heart_rate", "smart_hybrid"] as const;
 export type CardioTargetMode = (typeof CARDIO_TARGET_MODES)[number];
@@ -205,6 +228,9 @@ export function registerUpdateUserProfile(server: McpServer): void {
           .max(10)
           .optional()
           .describe("Selected training activities with frequency and target wording."),
+        usualExercise: usualExerciseField
+          .optional()
+          .describe("The athlete's usual exercise for one movement, e.g. their usual squat is the goblet squat. Save it only after they say yes to it being their usual. Their coach still mixes it up when it helps."),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: true, title: "Update Profile" },
     },
@@ -234,7 +260,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
         const { updatedFields } = buildDirectProfileUpdates(params);
 
         // Validate at least one field provided
-        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities;
+        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities || !!params.usualExercise;
 
         if (!hasUpdates) {
           return {
@@ -242,7 +268,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
               type: "text" as const,
               text: JSON.stringify({
                 status: "no_changes",
-                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities).",
+                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities, usualExercise).",
               }, null, 2),
             }],
           };
@@ -263,6 +289,9 @@ export function registerUpdateUserProfile(server: McpServer): void {
         if (params.environment !== undefined) coreInput.environment = params.environment;
         if (params.teamSport !== undefined) coreInput.teamSport = params.teamSport;
         if (params.activities !== undefined) coreInput.activities = params.activities;
+        if (params.usualExercise !== undefined) {
+          coreInput.usualExercise = { ...params.usualExercise, origin: "mcp_coach" };
+        }
 
         const bridged = await callCoreBridge("update_athlete", profileId, coreInput);
         if (!bridged.ok || bridged.result == null) {

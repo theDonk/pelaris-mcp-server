@@ -16,6 +16,7 @@ import {
   type SwapExerciseToolParams,
   buildSwapExerciseCoreInput,
   mapCoreSwapOutput,
+  registerSwapExercise,
 } from "../swap_exercise.js";
 
 test("minimal params produce only exerciseName", () => {
@@ -136,4 +137,67 @@ test("swapped output falls back to param values when core omits echoes", () => {
   );
   assert.equal(output.original, "Barbell Squat");
   assert.equal(output.sessionId, "diary_abc123");
+});
+
+test("family reply passes familySize and each alternative's group through untouched", () => {
+  const output = mapCoreSwapOutput(
+    {
+      action: "suggestions",
+      alternatives: [
+        { rank: 1, exerciseName: "Goblet Squat", exerciseId: "ex_goblet", rationale: "The athlete's usual squat.", group: "family" },
+        { rank: 2, exerciseName: "Front Squat", exerciseId: "ex_front", rationale: "Same movement (squat).", group: "family" },
+      ],
+      familySize: 17,
+      message: "Found 2 alternatives. 15 more in this family: name one, or search.",
+    },
+    { exerciseName: "Back Squat" },
+  );
+  assert.equal(output.familySize, 17);
+  const alts = output.alternatives as Array<Record<string, unknown>>;
+  assert.deepEqual(alts.map((a) => a.group), ["family", "family"]);
+  assert.equal(alts[0].rationale, "The athlete's usual squat.");
+});
+
+test("no-family reply keeps group 'other' and never invents a familySize", () => {
+  const output = mapCoreSwapOutput(
+    {
+      action: "suggestions",
+      alternatives: [{ rank: 1, exerciseName: "Push-up", rationale: "Bodyweight press.", group: "other" }],
+      message: "Found 1 alternatives.",
+    },
+    { exerciseName: "Bench Press" },
+  );
+  assert.ok(!("familySize" in output), "familySize is the server's, never defaulted here");
+  assert.equal((output.alternatives as Array<Record<string, unknown>>)[0].group, "other");
+});
+
+test("an older core with no group leaves the key off rather than guessing one", () => {
+  const output = mapCoreSwapOutput(
+    { action: "suggestions", alternatives: [{ rank: 1, exerciseName: "Push-up", rationale: "x" }], message: "m" },
+    { exerciseName: "Bench Press" },
+  );
+  assert.ok(!("group" in (output.alternatives as Array<Record<string, unknown>>)[0]));
+});
+
+test("a not-swapped apply reply still carries the family size", () => {
+  const output = mapCoreSwapOutput(
+    {
+      action: "suggestions",
+      sessionId: "diary_abc123",
+      alternatives: [{ rank: 1, exerciseName: "Front Squat", rationale: "Same movement (squat).", group: "family" }],
+      familySize: 9,
+      message: "Not swapped.",
+    },
+    { exerciseName: "Back Squat", sessionId: "diary_abc123", autoApply: true },
+  );
+  assert.equal(output.familySize, 9);
+});
+
+test("the description says swaps come from the same movement family first, with the usual marked", () => {
+  let description = "";
+  const capture = (_name: string, config: { description?: string }) => { description = config.description ?? ""; };
+  registerSwapExercise({ registerTool: capture } as never);
+  assert.match(description, /same movement family first/);
+  assert.match(description, /usual/);
+  assert.doesNotMatch(description, /Returns 3 suggestions/);
 });

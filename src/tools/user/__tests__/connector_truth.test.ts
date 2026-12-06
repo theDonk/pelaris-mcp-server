@@ -23,6 +23,7 @@ import {
   type TruthProgram,
 } from "../../shared/training_truth.js";
 import { registerGetActiveProgram, shapeActiveProgram } from "../get_active_program.js";
+import { usualExercisesForOverview } from "../get_training_context.js";
 import { registerGetWeeklyDebrief, shapeDebrief } from "../get_weekly_debrief.js";
 import { consistencyInsight } from "../get_coach_insight.js";
 import { ENTRY_LINK_SCAN } from "../../shared/entry_links.js";
@@ -271,6 +272,14 @@ test("shapeActiveProgram omits the next-week fields when the server does not sen
   assert.ok(!("nextWeekNumber" in out));
   assert.ok(!("nextWeekSessions" in out));
   assert.equal(out.currentWeek, 9);
+});
+
+test("get_training_overview lists the athlete's usual exercises from the core, and none from an older core", () => {
+  assert.deepEqual(usualExercisesForOverview({ usualExercises: [{ family: "squat", familyLabel: "Squat", exerciseName: "Goblet Squat" }] }), [
+    { movement: "Squat", family: "squat", exercise: "Goblet Squat" },
+  ]);
+  assert.deepEqual(usualExercisesForOverview({}), []);
+  assert.deepEqual(usualExercisesForOverview(null), []);
 });
 
 test("nextWeekFields (used by get_training_overview) passes through when present, omits when absent, keeps a null number", () => {

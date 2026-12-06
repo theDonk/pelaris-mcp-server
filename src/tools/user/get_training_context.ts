@@ -19,7 +19,7 @@ import { scrubDocument } from "../../scrubber.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
-import { WEEK_MEANING_NOTE, nextWeekFields, programTruthFields, readTrainingTruth, type TruthReader } from "../shared/training_truth.js";
+import { WEEK_MEANING_NOTE, nextWeekFields, programTruthFields, readTrainingTruth, type TrainingTruth, type TruthReader } from "../shared/training_truth.js";
 import { adaptationFieldsFor, withSignedAdaptationLink } from "../shared/program-utils.js";
 
 /** An injury id as the core issues it. */
@@ -54,6 +54,13 @@ export function activeInjuriesWithIds(entries: unknown): Array<{ injuryId: strin
 /** The program truth this tool reads, injectable for tests. */
 export interface TrainingContextDeps {
   truth: TruthReader;
+}
+
+/** The athlete's usual exercises as the overview lists them (empty when none, or the core is older). */
+export function usualExercisesForOverview(
+  truth: Pick<TrainingTruth, "usualExercises"> | null | undefined,
+): Array<{ movement: string; family: string; exercise: string }> {
+  return (truth?.usualExercises ?? []).map((u) => ({ movement: u.familyLabel, family: u.family, exercise: u.exerciseName }));
 }
 
 export function registerGetTrainingContext(
@@ -183,6 +190,9 @@ export function registerGetTrainingContext(
           // Active injuries that carry a stored id, as closed values, so a
           // connector can update or resolve one with record_injury. No notes.
           activeInjuries,
+          // The athlete's usual exercise per movement (their own picks), read by the core. The coach
+          // still varies them when it helps; change one with update_profile usualExercise.
+          usualExercises: usualExercisesForOverview(truth),
         };
 
         // Recent diary entries
