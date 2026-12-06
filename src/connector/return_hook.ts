@@ -186,6 +186,7 @@ export function connectorStampDue(profile: Raw | null | undefined, nowMs: number
 export const BRIDGED_TOOLS: ReadonlySet<string> = new Set([
   "complete_intake",
   "create_planned_session",
+  "get_exercise_history",
   "get_intake_questions",
   "log_completed_session",
   "log_workout",
@@ -206,7 +207,7 @@ export const BRIDGED_TOOLS: ReadonlySet<string> = new Set([
 export const KNOWN_TOOLS: ReadonlySet<string> = new Set([
   "complete_intake", "create_planned_session", "daily_check_in", "delete_session", "delete_sessions",
   "generate_program", "get_active_program", "get_benchmarks", "get_body_analysis", "get_coach_insight",
-  "get_intake_questions", "get_onboarding_status", "get_program_status", "get_session_details", "get_training_overview",
+  "get_exercise_history", "get_intake_questions", "get_onboarding_status", "get_program_status", "get_session_details", "get_training_overview",
   "get_weekly_debrief", "list_goals", "log_completed_session", "log_workout", "manage_goals",
   "manage_program", "modify_training_session", "record_benchmark", "record_injury", "resolve_exercise_ids",
   "run_calculator", "scan_body_photos", "search_training_resources", "send_feedback", "swap_exercise", "update_profile", "update_session",
