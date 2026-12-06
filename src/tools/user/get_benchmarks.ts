@@ -17,7 +17,7 @@ export function registerGetBenchmarks(server: McpServer): void {
     "get_benchmarks",
     {
       title: "Get Benchmarks",
-      description: "View your performance benchmarks — current values, trends, and progress over time.",
+      description: "View your performance benchmarks, current values, trends, and progress over time.",
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, title: "Get Benchmarks" },
     },
@@ -86,7 +86,7 @@ export function registerGetBenchmarks(server: McpServer): void {
           }
 
           // "estimated" only when the whole history is projections (Epley/
-          // Riegel) — the headline is then a projection, not a tested result.
+          // Riegel), the headline is then a projection, not a tested result.
           // Pre-basis entries (and empty legacy histories) are grandfathered
           // as actual, mirroring core get_benchmarks.
           const headlineBasis: "actual" | "estimated" =

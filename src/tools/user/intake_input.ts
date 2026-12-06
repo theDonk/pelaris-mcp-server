@@ -110,6 +110,7 @@ function zodForAnswer(q: IntakeQuestionSpec): ZodTypeAny {
   switch (q.answerShape) {
     case "activity_rows":
     case "best_rows":
+    case "event_rows":
       return z.array(z.object(rowShape(q.rowFields ?? [], values)).passthrough());
     case "day_parts_map": {
       const shape: Record<string, ZodTypeAny> = {};

@@ -18,7 +18,7 @@ import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
-import { NO_RUNNING_PROGRAM_MESSAGE, entriesByQueueId, summarizeProgram, withSignedAdaptationLink } from "../shared/program-utils.js";
+import { NO_RUNNING_PROGRAM_MESSAGE, entriesByQueueId, lastBuildOf, newestQueueMsOf, summarizeProgram, withSignedAdaptationLink } from "../shared/program-utils.js";
 
 const VALID_ACTIONS = ["get_current", "list_history"] as const;
 
@@ -108,10 +108,13 @@ export function registerGetProgramStatus(server: McpServer, deps: ProgramStatusD
             .filter((b) => ACTIVE_BUILD_STATUSES.has(b.status) && nowMs - b.updatedMs <= ACTIVE_BUILD_WINDOW_MS)
             .map(({ id, status, progress, source }) => ({ jobId: id, status, progress, source }));
 
+          // A build that failed and was not followed by a program is told, running or not (rank, do not hide).
+          const lastBuild = activeBuilds.length === 0 ? lastBuildOf(jobDocs, newestQueueMsOf(queueDocs)) : null;
+
           if (queueDocs.length === 0 && activeBuilds.length === 0) {
             logOk();
             return {
-              content: [{ type: "text" as const, text: JSON.stringify({ programs: [], message: NO_RUNNING_PROGRAM_MESSAGE }) }],
+              content: [{ type: "text" as const, text: JSON.stringify({ programs: [], message: NO_RUNNING_PROGRAM_MESSAGE, ...(lastBuild ? { lastBuild } : {}) }) }],
             };
           }
 
@@ -129,6 +132,7 @@ export function registerGetProgramStatus(server: McpServer, deps: ProgramStatusD
           const payload: Record<string, unknown> = {
             programs: await withSignedAdaptationLink(programs, claims),
             ...(activeBuilds.length > 0 ? { activeBuilds } : {}),
+            ...(lastBuild ? { lastBuild } : {}),
           };
           const result = scrubDocument(payload);
 

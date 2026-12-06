@@ -133,14 +133,20 @@ export interface TrainingTruth {
   weekCounts: TruthWeekCounts | null;
   primaryQueueId: string | null;
   programs: TruthProgram[];
+  /** The athlete's usual exercise per movement family, from the core (absent from an older core). */
+  usualExercises?: Array<{ family: string; familyLabel: string; exerciseName: string }>;
   debrief?: TruthDebrief;
   debriefIsForWeek?: boolean;
+  /** Only when asked for (`include_brief`): today's notes, in the app's words. Null when the coach has none. */
+  brief?: { day: string; current: boolean; notes: { label: string; headline: string | null; text: string; writer?: string }[] } | null;
 }
 
 export interface TruthInput {
   /** Any date (YYYY-MM-DD) inside the week to count. */
   weekDate?: string;
   includeDebrief?: boolean;
+  /** Ask for today's coach note. Counts as an open: the backend writes it if there is none yet. */
+  include_brief?: boolean;
 }
 
 /** Reads the truth for a person; null when the app's backend could not answer. Injectable for tests. */

@@ -43,7 +43,7 @@ process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || "12
 process.env.CF_BASE_URL = `http://127.0.0.1:${(bridgeStub.address() as AddressInfo).port}`;
 
 const { registerAddInjury, RECORD_INJURY_DESCRIPTION } = await import("../add_injury.js");
-const { registerUpdateUserProfile, teamSportField } = await import("../update_user_profile.js");
+const { registerUpdateUserProfile, teamSportField, usualExerciseField } = await import("../update_user_profile.js");
 const { activeInjuriesWithIds } = await import("../get_training_context.js");
 const { runWithAuth } = await import("../../../request-context.js");
 
@@ -217,6 +217,42 @@ test("teamSport schema is strict (no free-text position), bounded, and holds no 
   assert.ok(!teamSportField.safeParse({ sportLabel: "x".repeat(61) }).success);
   // Any id is accepted here and judged by the core, which owns the one list.
   assert.ok(teamSportField.safeParse({ sportId: "pickleball" }).success);
+});
+
+test("update_profile usualExercise: the bridge gets it under type profile with the connector's origin", async () => {
+  const tool = capture(registerUpdateUserProfile as never);
+  assert.ok("usualExercise" in tool.schema);
+  respondWith = { ok: true, tool: "update_athlete", result: { type: "profile", updatedFields: ["usualExercise"], message: "Updated 1 profile field" } };
+  const response = await runWithAuth(claims, () => tool.handler({ usualExercise: { family: "squat", exerciseName: "Goblet Squat" } }));
+  assert.notEqual(response.isError, true);
+  const request = capturedRequests.at(-1) as { tool: string; profileId: string; input: Record<string, unknown> };
+  assert.equal(request.tool, "update_athlete");
+  assert.equal(request.profileId, "profile_test_1");
+  assert.deepEqual(request.input, {
+    type: "profile",
+    usualExercise: { family: "squat", exerciseName: "Goblet Squat", origin: "mcp_coach" },
+  });
+});
+
+test("update_profile usualExercise: null is the athlete's no usual; a refusal writes nothing", async () => {
+  const tool = capture(registerUpdateUserProfile as never);
+  respondWith = { ok: true, tool: "update_athlete", result: { type: "profile", updatedFields: ["usualExercise"], message: "Updated 1 profile field" } };
+  await runWithAuth(claims, () => tool.handler({ usualExercise: { family: "row", exerciseName: null } }));
+  const request = capturedRequests.at(-1) as { input: Record<string, unknown> };
+  assert.deepEqual(request.input, { type: "profile", usualExercise: { family: "row", exerciseName: null, origin: "mcp_coach" } });
+  respondWith = { ok: false, tool: "update_athlete", error: "invalid_input" };
+  const refused = await runWithAuth(claims, () => tool.handler({ usualExercise: { family: "squat", exerciseName: "Moon Squat" } }));
+  assert.equal(refused.isError, true);
+});
+
+test("usualExercise schema is strict and holds no family list of its own to validate against", () => {
+  assert.ok(usualExerciseField.safeParse({ family: "squat", exerciseName: "Goblet Squat" }).success);
+  assert.ok(usualExerciseField.safeParse({ family: "squat", exerciseName: null }).success);
+  assert.ok(!usualExerciseField.safeParse({ family: "squat" }).success, "the name or null is required");
+  assert.ok(!usualExerciseField.safeParse({ family: "squat", exerciseName: "" }).success);
+  assert.ok(!usualExerciseField.safeParse({ family: "squat", exerciseName: "Goblet Squat", origin: "settings" }).success, "the origin is the server's");
+  // Any family is accepted here and judged by the core, which owns the one list.
+  assert.ok(usualExerciseField.safeParse({ family: "anything", exerciseName: "X" }).success);
 });
 
 test("get_training_context lists only active injuries that carry a stored id, as closed values and no notes", () => {
