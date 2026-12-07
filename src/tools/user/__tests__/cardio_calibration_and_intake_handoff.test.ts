@@ -215,3 +215,15 @@ test("log_workout and log_completed_session forward matchingPlannedSession when 
   assert.equal("matchingPlannedSession" in mapLogWorkoutResult(withoutMatch, false), false);
   assert.equal("matchingPlannedSession" in mapLogCompletedSessionResult(withoutMatch), false);
 });
+
+test("an open set reads as words, never the stored negative number", () => {
+  for (const [stored, words] of [[-101, "AMRAP"], [-102, "failure"], [-103, "max"], [-7, "open set"]] as const) {
+    const set = mapDiarySessionSet({ type: "strength", target_reps: stored, actual_reps: stored });
+    assert.deepEqual(
+      [set.targetReps, set.targetRepsLabel, set.actualReps, set.actualRepsLabel],
+      [null, words, null, words],
+    );
+  }
+  const plain = mapDiarySessionSet({ type: "strength", target_reps: 5, actual_reps: 4 });
+  assert.equal("targetRepsLabel" in plain || "actualRepsLabel" in plain, false);
+});

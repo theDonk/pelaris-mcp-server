@@ -40,6 +40,14 @@ export async function withSessionCard(
   });
 }
 
+const OPEN_TARGET_WORDS: Record<number, string> = { [-101]: "AMRAP", [-102]: "failure", [-103]: "max" };
+
+/** An open set is stored as a negative number: callers get null reps and the words (`targetRepsLabel: "AMRAP"`). */
+function repsFields(key: "targetReps" | "actualReps", value: unknown): Record<string, unknown> {
+  if (typeof value === "number" && value < 0) return { [key]: null, [`${key}Label`]: OPEN_TARGET_WORDS[value] ?? "open set" };
+  return { [key]: value ?? null };
+}
+
 export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, unknown> {
   if (s.type === "strength") {
     const targetDurationSec = s.target_duration_sec ?? null;
@@ -53,10 +61,10 @@ export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, u
     return {
       type: "strength",
       targetWeightKg: s.target_weight_kg ?? null,
-      targetReps: holdSec != null && s.target_reps === 1 ? null : (s.target_reps ?? null),
+      ...repsFields("targetReps", holdSec != null && s.target_reps === 1 ? null : s.target_reps),
       targetRpe: s.target_rpe ?? null,
       actualWeightKg: s.actual_weight_kg ?? null,
-      actualReps: holdSec != null && s.actual_reps === 1 ? null : (s.actual_reps ?? null),
+      ...repsFields("actualReps", holdSec != null && s.actual_reps === 1 ? null : s.actual_reps),
       actualRpe: s.actual_rpe ?? null,
       ...(targetDurationSec != null || actualDurationSec != null
         ? {

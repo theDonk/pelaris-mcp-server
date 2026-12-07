@@ -94,7 +94,9 @@ export function describeSets(sets: Array<Record<string, unknown>>): string {
     const parts: string[] = [];
     const reps = same(sets.map((s) => num(s.targetReps)));
     const hold = same(sets.map((s) => num(s.targetDurationSec)));
+    const open = text(sets[0]?.targetRepsLabel);
     if (reps != null) parts.push(`${count} x ${trimNumber(reps)}`);
+    else if (open && sets.every((s) => s.targetRepsLabel === open)) parts.push(`${count} x ${open}`);
     else if (hold != null) parts.push(prefix(count, `${trimNumber(hold)}s hold`));
     else parts.push(count > 1 ? `${count} sets` : "1 set");
     const weight = same(sets.map((s) => num(s.targetWeightKg)));
