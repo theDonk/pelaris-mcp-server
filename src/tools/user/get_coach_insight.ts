@@ -42,7 +42,7 @@ export function consistencyInsight(counts: TruthWeekCounts | null): { type: stri
     return {
       type: "consistency",
       text: done
-        ? `All ${counts.programPlanned} program sessions done this week${bonus}. Consistency is building.`
+        ? `All ${counts.programPlanned} program sessions done this week${bonus}.`
         : `${counts.programCompleted} of ${counts.programPlanned} program sessions done this week${bonus}.`,
       confidence: "high",
       context: "weekly_completion",
