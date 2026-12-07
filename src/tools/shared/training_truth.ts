@@ -47,6 +47,8 @@ export interface TruthWeekSession {
   isSkipped?: boolean;
   /** Whole minutes, only when the app stored a real length for the session. Mostly absent; never estimated. */
   durationMinutes?: number;
+  /** Added by this server from the stored plan, read only; the backend does not send it. */
+  timeOfDay?: "morning" | "afternoon" | "evening";
 }
 
 /**
@@ -145,7 +147,7 @@ export interface TruthInput {
   /** Any date (YYYY-MM-DD) inside the week to count. */
   weekDate?: string;
   includeDebrief?: boolean;
-  /** Ask for today's coach note. Counts as an open: the backend writes it if there is none yet. */
+  /** Ask for today's stored coach note. Reading only: nothing is written when there is none. */
   include_brief?: boolean;
 }
 

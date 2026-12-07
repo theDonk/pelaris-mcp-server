@@ -110,8 +110,10 @@ function zodForAnswer(q: IntakeQuestionSpec): ZodTypeAny {
   switch (q.answerShape) {
     case "activity_rows":
     case "best_rows":
-    case "event_rows":
-      return z.array(z.object(rowShape(q.rowFields ?? [], values)).passthrough());
+    case "event_rows": {
+      const rows = z.array(z.object(rowShape(q.rowFields ?? [], values)).passthrough());
+      return q.maxItems ? rows.max(q.maxItems) : rows;
+    }
     case "day_parts_map": {
       const shape: Record<string, ZodTypeAny> = {};
       for (const day of q.days ?? []) shape[day] = z.array(oneOf(values)).optional();
@@ -135,6 +137,7 @@ function answerExtra(q: IntakeQuestionSpec): string {
   if (q.repeatable) {
     for (const [id, max] of Object.entries(q.repeatable)) parts.push(`Up to ${max} rows with id ${id}.`);
   }
+  if (q.maxItems) parts.push(`Up to ${q.maxItems} ${String(q.label ?? "rows").toLowerCase()}.`);
   if (q.required) parts.push("Required.");
   return parts.join(" ");
 }

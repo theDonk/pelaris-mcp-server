@@ -170,7 +170,7 @@ test("the coach insight says the app's count, with bonus beside it, never as a s
   const behind = consistencyInsight(truthOf().weekCounts);
   assert.equal(behind?.text, "5 of 13 program sessions done this week (plus 4 bonus beyond the program).");
   const done = consistencyInsight({ basis: "program", programCompleted: 4, programPlanned: 4, bonusCompleted: 0, totalCompleted: 4, line: "Program 4 of 4" });
-  assert.match(done?.text ?? "", /All 4 program sessions done this week/);
+  assert.equal(done?.text, "All 4 program sessions done this week.", "the count, no praise added here");
   const noPlan = consistencyInsight({ basis: "program", programCompleted: 0, programPlanned: 0, bonusCompleted: 3, totalCompleted: 3, line: "x" });
   assert.match(noPlan?.text ?? "", /3 sessions done this week, none from a program plan/);
   assert.equal(consistencyInsight(null), null);

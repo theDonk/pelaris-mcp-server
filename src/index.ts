@@ -261,7 +261,7 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
     // Exercise-id preflight: read tool that teaches the write vocabulary
     // (resolve names -> canonical exerciseId -> pass to write tools).
     registerResolveExerciseIds(server);
-    // 1.7 N33: one exercise's history, and a starting weight for a lift the athlete has never logged.
+    // One exercise's history, and a starting weight for a lift the athlete has never logged.
     registerGetExerciseHistory(server);
     // Sports science calculators: free to run, saved on plans that include saving.
     registerRunCalculator(server);

@@ -173,3 +173,10 @@ test("a goal rename sends the description every reader shows, and sport is forwa
     await session.close();
   }
 });
+
+test("events are bounded at the app's number, and the description says so", () => {
+  const event = { event_type: "triathlon" };
+  assert.equal(intakeAnswersSchema.safeParse({ events: [event, event, event] }).success, true);
+  assert.equal(intakeAnswersSchema.safeParse({ events: [event, event, event, event] }).success, false);
+  assert.match(String(intakeAnswersSchema.shape.events.description), /Up to 3 events\./);
+});

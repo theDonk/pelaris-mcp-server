@@ -2,43 +2,38 @@
  * MCP Tool: check_in
  * Scope: training:write
  *
- * Records a daily readiness check-in. Writes to the checkins subcollection
- * with a deterministic document ID to prevent duplicates for the same day.
+ * Records a daily readiness check-in through the core's `check_in`, the one writer the
+ * app's coach uses too: one document a day, on the athlete's own day.
  *
  * The reply carries the coach's STORED notes for today (the ones get_coach_insight
- * reads), never a line made by a fixed rule. Four rule-made notes (very low readiness,
- * below-average readiness, high soreness, poor sleep) were retired on Brad's named yes,
- * Sat 5 Dec 2026. A check-in never waits on the coach: no note is written here.
+ * reads), never a line made by a fixed rule. A check-in never waits on the coach: no
+ * note is written here.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { profileSubcollection } from "../../firestore-client.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
 import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
+import { callCoreBridge } from "../shared/bridge_client.js";
 import { readTrainingTruth, type TruthReader } from "../shared/training_truth.js";
+import { shortDateLabel } from "../../cards/format.js";
 
 const VALID_MOODS = [
   "great", "good", "okay", "tired", "stressed", "sore",
   "motivated", "flat", "anxious", "energetic", "recovered",
 ] as const;
 
-/** The writes and reads this tool makes, injectable for tests. */
+/** The write and the read this tool makes, injectable for tests. */
 export interface CheckInDeps {
-  write?: (profileId: string, docId: string, data: Record<string, unknown>) => Promise<void>;
+  bridge?: typeof callCoreBridge;
   truth?: TruthReader;
 }
 
-async function writeCheckin(profileId: string, docId: string, data: Record<string, unknown>): Promise<void> {
-  // Use set with merge to handle idempotent re-check-ins on the same day
-  await profileSubcollection(profileId, "checkins").doc(docId).set(data, { merge: true });
-}
-
 export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void {
-  const write = deps.write ?? writeCheckin;
+  const bridge = deps.bridge ?? callCoreBridge;
   const readTruth = deps.truth ?? readTrainingTruth;
   server.registerTool(
     "daily_check_in",
@@ -102,31 +97,17 @@ export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void
         }
 
         const profileId = claims.profile_id;
-        const today = new Date().toISOString().split("T")[0];
-        const docId = `checkin_daily_${today.replace(/-/g, "")}`;
-
-        const now = new Date();
-        const periodStart = new Date(`${today}T00:00:00.000Z`);
-        const periodEnd = new Date(`${today}T23:59:59.999Z`);
-
-        const checkinData: Record<string, unknown> = {
-          id: docId,
-          type: "daily",
-          period_start: periodStart,
-          period_end: periodEnd,
-          raw_text: params.notes || "",
-          parsed_metrics: {
-            readiness: params.readiness,
-            ...(params.soreness != null ? { soreness: params.soreness } : {}),
-            ...(params.sleepQuality != null ? { sleep_quality: params.sleepQuality } : {}),
-            ...(params.mood ? { mood: params.mood } : {}),
-          },
-          created_at: now,
-          updated_at: now,
-          source: "mcp",
-        };
-
-        await write(profileId, docId, checkinData);
+        const written = await bridge("check_in", profileId, {
+          readiness: params.readiness,
+          ...(params.soreness != null ? { soreness: params.soreness } : {}),
+          ...(params.sleepQuality != null ? { sleepQuality: params.sleepQuality } : {}),
+          ...(params.mood ? { mood: params.mood } : {}),
+          ...(params.notes ? { notes: params.notes } : {}),
+        });
+        const today = (written.result as { date?: unknown } | undefined)?.date;
+        if (!written.ok || typeof today !== "string") {
+          throw new Error("The check-in was not recorded. Try again in a moment.");
+        }
 
         // The coach's stored notes for today, in the coach's words. A failed read, or a token
         // without coach:read, never fails the check-in: the notes are simply left out.
@@ -144,7 +125,7 @@ export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void
           mood: params.mood ?? null,
           notes,
           status: "recorded",
-          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${notes.length > 0 ? ", the coach's notes for today are attached" : ""}`,
+          message: `Check-in recorded for ${shortDateLabel(today)}: readiness ${params.readiness}/10${notes.length > 0 ? ", the coach's notes for today are attached" : ""}`,
         });
 
         logToolCall({

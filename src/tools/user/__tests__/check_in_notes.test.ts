@@ -1,7 +1,6 @@
 /**
- * daily_check_in no longer speaks as the coach by fixed rules (Brad's named yes, Sat 5 Dec 2026:
- * "retire the four rule-made notes on the connector check_in tool"). It returns the coach's STORED
- * notes for today, the same ones get_coach_insight reads. node:test, no network, no Firestore.
+ * daily_check_in does not speak as the coach by fixed rules. It returns the coach's STORED notes
+ * for today, the same ones get_coach_insight reads. node:test, no network, no Firestore.
  * Synthetic data only.
  */
 import { test } from "node:test";
@@ -26,12 +25,18 @@ function truth(notes: typeof NOTES | null): TrainingTruth {
   };
 }
 
-async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS } = {}) {
+async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS; coreError?: string } = {}) {
   const asked: unknown[] = [];
-  const written: Record<string, unknown>[] = [];
+  const written: Array<{ tool: string; profileId: string; input: Record<string, unknown> }> = [];
   const session = await openToolSession((server) =>
     registerCheckIn(server, {
-      write: async (_profileId, _docId, data) => { written.push(data); },
+      // The core answers with the athlete's own day, and a rule-made note this tool never passes on.
+      bridge: async (tool, profileId, input) => {
+        written.push({ tool, profileId, input });
+        return opts.coreError
+          ? { ok: false, tool, error: opts.coreError }
+          : { ok: true, tool, result: { date: "2026-12-07", status: "created", coachingNote: "Readiness is very low today." } };
+      },
       truth: async (_id, input) => {
         asked.push(input);
         if (opts.fail) throw new Error("bridge down");
@@ -80,7 +85,8 @@ test("nothing stored: no notes, an honest message, the check-in still recorded",
   const { reply } = await checkIn({ readiness: 3 }, { t: truth(null) });
   const body = JSON.parse(reply.text);
   assert.deepEqual(body.notes, []);
-  assert.equal(body.message, `Check-in recorded for ${body.date}: readiness 3/10`);
+  assert.match(body.message, /^Check-in recorded for (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}: readiness 3\/10$/, "the date reads like Sun 4 Oct, never ISO");
+  assert.match(body.date, /^\d{4}-\d{2}-\d{2}$/, "the machine field stays ISO");
 });
 
 test("a failed read of the notes never fails the check-in", async () => {
@@ -100,4 +106,24 @@ test("without coach:read the notes are not read at all", async () => {
 test("the description says the notes are the coach's stored notes, not a rule's", async () => {
   const { listed } = await checkIn({ readiness: 7 }, { t: truth(NOTES) });
   assert.match(String(listed?.description), /coach's notes for today/i);
+});
+
+test("the check-in is written by the core's one writer, with everything the athlete said, and the day is the core's", async () => {
+  const { reply, written } = await checkIn({ readiness: 6, soreness: 4, sleepQuality: 7, mood: "good", notes: "Fine." });
+  assert.deepEqual(written, [{
+    tool: "check_in", profileId: TEST_CLAIMS.profile_id,
+    input: { readiness: 6, soreness: 4, sleepQuality: 7, mood: "good", notes: "Fine." },
+  }]);
+  const body = JSON.parse(reply.text);
+  assert.equal(body.date, "2026-12-07");
+  assert.match(body.message, /^Check-in recorded for Mon 7 Dec: readiness 6\/10$/);
+  const bare = await checkIn({ readiness: 6 });
+  assert.deepEqual(bare.written[0]!.input, { readiness: 6 }, "nothing the athlete did not say is sent");
+});
+
+test("a check-in the core refused is an error, never reported as recorded", async () => {
+  const { reply, asked } = await checkIn({ readiness: 6 }, { coreError: "unavailable" });
+  assert.equal(reply.isError, true);
+  assert.doesNotMatch(reply.text, /recorded for/);
+  assert.deepEqual(asked, []);
 });

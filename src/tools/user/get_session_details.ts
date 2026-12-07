@@ -7,7 +7,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { profileSubcollection } from "../../firestore-client.js";
+import { getActiveQueueDocuments, profileSubcollection } from "../../firestore-client.js";
+import { sessionNameOf, timeOfDayOf } from "../shared/stored_session.js";
 import { scrubDocument } from "../../scrubber.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
@@ -39,6 +40,14 @@ export async function withSessionCard(
   });
 }
 
+const OPEN_TARGET_WORDS: Record<number, string> = { [-101]: "AMRAP", [-102]: "failure", [-103]: "max" };
+
+/** An open set is stored as a negative number: callers get null reps and the words (`targetRepsLabel: "AMRAP"`). */
+function repsFields(key: "targetReps" | "actualReps", value: unknown): Record<string, unknown> {
+  if (typeof value === "number" && value < 0) return { [key]: null, [`${key}Label`]: OPEN_TARGET_WORDS[value] ?? "open set" };
+  return { [key]: value ?? null };
+}
+
 export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, unknown> {
   if (s.type === "strength") {
     const targetDurationSec = s.target_duration_sec ?? null;
@@ -49,13 +58,16 @@ export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, u
         : typeof targetDurationSec === "number" && targetDurationSec > 0
           ? targetDurationSec
           : null;
+    // A set with a stated time is a hold: its result is the time, whatever rep placeholder is stored.
+    const timed = typeof targetDurationSec === "number" && targetDurationSec > 0;
+    const placeholder = (reps: unknown) => timed || (holdSec != null && reps === 1);
     return {
       type: "strength",
       targetWeightKg: s.target_weight_kg ?? null,
-      targetReps: holdSec != null && s.target_reps === 1 ? null : (s.target_reps ?? null),
+      ...repsFields("targetReps", placeholder(s.target_reps) ? null : s.target_reps),
       targetRpe: s.target_rpe ?? null,
       actualWeightKg: s.actual_weight_kg ?? null,
-      actualReps: holdSec != null && s.actual_reps === 1 ? null : (s.actual_reps ?? null),
+      ...repsFields("actualReps", placeholder(s.actual_reps) ? null : s.actual_reps),
       actualRpe: s.actual_rpe ?? null,
       ...(targetDurationSec != null || actualDurationSec != null
         ? {
@@ -85,7 +97,35 @@ export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, u
   };
 }
 
-export function registerGetSessionDetails(server: McpServer): void {
+/** The reads of a session and of the plan rows behind it, injectable for tests. */
+export interface SessionDetailsDeps {
+  diary?: (profileId: string, sessionId: string) => Promise<{ id: string; exists: boolean; data: () => FirebaseFirestore.DocumentData | undefined }>;
+  /** The sessions of one plan, or of every running plan when no plan is named. */
+  planRows?: (profileId: string, queueId: string | null) => Promise<Array<Record<string, unknown>>>;
+}
+
+async function readPlanRows(profileId: string, queueId: string | null): Promise<Array<Record<string, unknown>>> {
+  const docs = queueId
+    ? [await profileSubcollection(profileId, "queues").doc(queueId).get()]
+    : (await getActiveQueueDocuments(profileId)).queueDocs;
+  return docs.flatMap((doc) => (doc.data()?.sessions ?? []) as Array<Record<string, unknown>>);
+}
+
+export function registerGetSessionDetails(server: McpServer, deps: SessionDetailsDeps = {}): void {
+  const readDiary = deps.diary ?? ((profileId: string, sessionId: string) => profileSubcollection(profileId, "diary").doc(sessionId).get());
+  const planRows = deps.planRows ?? readPlanRows;
+  // The day part lives on the plan session only. Read only; a failed read leaves it out.
+  const timeOfDayFor = async (profileId: string, queueId: string | null, planSessionId: unknown) => {
+    if (typeof planSessionId !== "string" || !planSessionId) return null;
+    try {
+      const row = (await planRows(profileId, queueId)).find((s) => s.id === planSessionId);
+      return timeOfDayOf(row?.time_of_day) ?? null;
+    } catch (error) {
+      console.warn(`[get_session_details] plan read failed: ${(error as Error).message}`);
+      return null;
+    }
+  };
+
   server.registerTool(
     "get_session_details",
     {
@@ -111,7 +151,7 @@ export function registerGetSessionDetails(server: McpServer): void {
         }
 
         const profileId = claims.profile_id;
-        const sessionDoc = await profileSubcollection(profileId, "diary").doc(sessionId).get();
+        const sessionDoc = await readDiary(profileId, sessionId);
 
         if (!sessionDoc.exists) {
           // F1 fix (ST-6 / Unified Uplift G2): the session may be queue-resident
@@ -127,7 +167,8 @@ export function registerGetSessionDetails(server: McpServer): void {
           try {
             const bridged = await callCoreBridge("get_session_details", profileId, { sessionId });
             if (bridged.ok && bridged.result != null) {
-              const resolved = scrubDocument(bridged.result as Record<string, unknown>);
+              const planned = bridged.result as Record<string, unknown>;
+              const resolved = scrubDocument({ ...planned, timeOfDay: await timeOfDayFor(profileId, null, planned.sessionId) });
               logToolCall({
                 requestId,
                 tool: "get_session_details",
@@ -166,7 +207,7 @@ export function registerGetSessionDetails(server: McpServer): void {
             structure: block.type ?? null,
             rounds: block.rounds ?? null,
             semanticType: block.semantic_type || null,
-            // Pelaris 1.7 CF1 (PEL-1814): a block against the clock, in the write vocabulary.
+            // A block against the clock, in the write vocabulary.
             ...readBlockFormat(block.format),
             ...(typeof block.drill_instruction === "string" ? { instruction: block.drill_instruction } : {}),
             exercises: exercises.map((ex) => {
@@ -207,8 +248,11 @@ export function registerGetSessionDetails(server: McpServer): void {
 
         const session = {
           sessionId: sessionDoc.id,
-          title: d.title,
+          title: sessionNameOf(d) ?? d.title,
           scheduledDate: d.scheduled_date,
+          timeOfDay: typeof d.origin_queue_id === "string"
+            ? await timeOfDayFor(profileId, d.origin_queue_id, d.origin_queue_session_id)
+            : null,
           status: d.status || (d.is_completed ? "completed" : "planned"),
           sessionType: d.session_type || null,
           sessionFocus: d.session_focus || null,

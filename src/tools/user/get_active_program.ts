@@ -19,6 +19,7 @@ import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { NO_RUNNING_PROGRAM_MESSAGE, adaptationFieldsFor, lastBuildOf, newestQueueMsOf, withSignedAdaptationLink } from "../shared/program-utils.js";
+import { weekSessionsAsStored } from "../shared/stored_session.js";
 import { mintSignedEntryLink, type HandoffClaimsLike } from "../shared/entry_links.js";
 import { attachCard, cardToolMeta, type CardReply } from "../../cards/card_shell.js";
 import { currentHostProfile, type HostProfile } from "../../cards/host.js";
@@ -80,6 +81,12 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
     if (typeof s.id === "string") sessionFlags.set(s.id, s);
   }
   const isProgram = truth.kind === "program";
+  // The stored name and day part, a two-a-day in the app's order (the week card reads this reply).
+  const stored = {
+    ...truth,
+    currentWeekSessions: weekSessionsAsStored(truth.currentWeekSessions, queue?.sessions),
+    ...(Array.isArray(truth.nextWeekSessions) ? { nextWeekSessions: weekSessionsAsStored(truth.nextWeekSessions, queue?.sessions) } : {}),
+  };
   const withFlags = (s: TruthWeekSession) => {
     const flags = s.sessionId != null ? sessionFlags.get(s.sessionId) : undefined;
     return {
@@ -89,6 +96,7 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
       isCompleted: s.isCompleted,
       isSkipped: s.isSkipped === true,
       scheduledDate: s.scheduledDate,
+      ...(s.timeOfDay ? { timeOfDay: s.timeOfDay } : {}),
       // Only when the server sent a stored length (mostly absent); never estimated here.
       ...(typeof s.durationMinutes === "number" && Number.isFinite(s.durationMinutes) ? { durationMinutes: s.durationMinutes } : {}),
       hasCoachNote: !!flags?.coach_note,
@@ -106,8 +114,8 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
     totalWeeks: isProgram ? (truth.declaredWeeks ?? truth.builtThroughWeek) : 0,
     currentWeek: truth.currentWeek,
     currentPhase: truth.phase ? { phase: truth.phase.phase, focus: truth.phase.focus } : null,
-    currentWeekSessions: truth.currentWeekSessions.map(withFlags),
-    ...nextWeekFields(truth, withFlags),
+    currentWeekSessions: stored.currentWeekSessions.map(withFlags),
+    ...nextWeekFields(stored, withFlags),
     weeklyOverviews: queue?.weekly_overviews ?? null,
     generationStatus: truth.generationStatus,
     ...programTruthFields(truth),
