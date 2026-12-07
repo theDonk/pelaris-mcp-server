@@ -1,6 +1,6 @@
 # Pelaris MCP Server
 
-AI fitness coaching through any MCP-compatible AI assistant. Plan training, log workouts, track benchmarks, manage goals, and get coaching insights — all through natural conversation.
+AI fitness coaching through any MCP-compatible AI assistant. Plan training, log workouts, track benchmarks, manage goals, and get your coach's note for the day, all through natural conversation.
 
 **[Website](https://pelaris.io)** · **[Integrations Guide](https://pelaris.io/integrations)** · **[How It Works](https://pelaris.io/how-it-works)** · **[Methodology](https://pelaris.io/methodology)**
 
@@ -15,23 +15,24 @@ Settings → Apps → Add → enter the MCP Server URL above
 Settings → Connectors → Add Custom → enter the MCP Server URL above → Advanced Settings → Client ID: `pelaris-claude`
 
 ### Any MCP Client
-Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dynamic Client Registration.
+Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dynamic Client Registration.
 
-## Tools (32)
+## Tools (33)
 
-### Read Tools (15)
+### Read Tools (16)
 | Tool | Description |
 |------|-------------|
 | `get_training_overview` | View your training context, active programs, and recent sessions |
 | `get_active_program` | View current program with phase, weekly structure, and session details |
 | `get_session_details` | View a specific session's exercises, sets, targets, and feedback |
 | `resolve_exercise_ids` | Resolve exercise names to canonical exercise IDs before planning or logging |
+| `get_exercise_history` | One exercise's logged history, or a starting weight for a lift not yet logged |
 | `scan_body_photos` | Body scan from photos added to the chat (adults only); photos are analysed and not stored, the scan is saved to the athlete's Pelaris history |
 | `run_calculator` | Run one of 20 sports science calculators, with sources; free to run, saved to benchmarks on Ocean and Horizon |
 | `get_benchmarks` | View benchmark values, progress history, and trends |
 | `get_body_analysis` | View body composition data and measurement trends |
 | `search_training_resources` | Search curated training articles and resources |
-| `get_coach_insight` | Get data-driven coaching insights based on your training |
+| `get_coach_insight` | The note your Pelaris coach wrote for you today |
 | `get_onboarding_status` | Check profile setup completion status, and how many intake questions are still missing |
 | `get_intake_questions` | The Pelaris intake questions: what is answered, what is missing, and the keys and values complete_intake takes |
 | `get_weekly_debrief` | View weekly training summary and coaching focus |
@@ -55,7 +56,7 @@ Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dyn
 | `update_profile` | Update equipment, availability, and preferences |
 | `send_feedback` | Submit coaching quality feedback |
 | `record_benchmark` | Record a benchmark value with history tracking |
-| `daily_check_in` | Log daily readiness, soreness, and sleep quality |
+| `daily_check_in` | Log daily readiness, soreness, and sleep quality; the reply carries your coach's notes for today when there are any |
 | `manage_goals` | Create, update, or complete training goals |
 | `manage_program` | Set a program aside: removes one you have not started, and points you to Pause, Stop and Remove in the app for the rest |
 

@@ -13,12 +13,13 @@
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { getActiveQueueDocuments } from "../../firestore-client.js";
+import { getActiveQueueDocuments, profileSubcollection } from "../../firestore-client.js";
 import { scrubDocument } from "../../scrubber.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
-import { NO_RUNNING_PROGRAM_MESSAGE, adaptationFieldsFor, withSignedAdaptationLink } from "../shared/program-utils.js";
+import { NO_RUNNING_PROGRAM_MESSAGE, adaptationFieldsFor, lastBuildOf, newestQueueMsOf, withSignedAdaptationLink } from "../shared/program-utils.js";
+import { weekSessionsAsStored } from "../shared/stored_session.js";
 import { mintSignedEntryLink, type HandoffClaimsLike } from "../shared/entry_links.js";
 import { attachCard, cardToolMeta, type CardReply } from "../../cards/card_shell.js";
 import { currentHostProfile, type HostProfile } from "../../cards/host.js";
@@ -59,11 +60,15 @@ export async function withWeekCard(
 export interface ActiveProgramDeps {
   truth: TruthReader;
   queueDocs: (profileId: string) => Promise<{ queueDocs: Array<{ id: string; data: () => Raw | undefined }> }>;
+  /** The newest build jobs, newest first. A failed read is "no failed build", never an error. */
+  jobs?: (profileId: string) => Promise<Array<{ data: () => Raw | undefined }>>;
 }
 
 const DEFAULT_DEPS: ActiveProgramDeps = {
   truth: readTrainingTruth,
   queueDocs: getActiveQueueDocuments,
+  jobs: async (profileId) =>
+    (await profileSubcollection(profileId, "generation_jobs").orderBy("createdAt", "desc").limit(5).get()).docs,
 };
 
 /**
@@ -76,6 +81,12 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
     if (typeof s.id === "string") sessionFlags.set(s.id, s);
   }
   const isProgram = truth.kind === "program";
+  // The stored name and day part, a two-a-day in the app's order (the week card reads this reply).
+  const stored = {
+    ...truth,
+    currentWeekSessions: weekSessionsAsStored(truth.currentWeekSessions, queue?.sessions),
+    ...(Array.isArray(truth.nextWeekSessions) ? { nextWeekSessions: weekSessionsAsStored(truth.nextWeekSessions, queue?.sessions) } : {}),
+  };
   const withFlags = (s: TruthWeekSession) => {
     const flags = s.sessionId != null ? sessionFlags.get(s.sessionId) : undefined;
     return {
@@ -85,6 +96,7 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
       isCompleted: s.isCompleted,
       isSkipped: s.isSkipped === true,
       scheduledDate: s.scheduledDate,
+      ...(s.timeOfDay ? { timeOfDay: s.timeOfDay } : {}),
       // Only when the server sent a stored length (mostly absent); never estimated here.
       ...(typeof s.durationMinutes === "number" && Number.isFinite(s.durationMinutes) ? { durationMinutes: s.durationMinutes } : {}),
       hasCoachNote: !!flags?.coach_note,
@@ -102,8 +114,8 @@ export function shapeActiveProgram(truth: TruthProgram, queue: Raw | undefined):
     totalWeeks: isProgram ? (truth.declaredWeeks ?? truth.builtThroughWeek) : 0,
     currentWeek: truth.currentWeek,
     currentPhase: truth.phase ? { phase: truth.phase.phase, focus: truth.phase.focus } : null,
-    currentWeekSessions: truth.currentWeekSessions.map(withFlags),
-    ...nextWeekFields(truth, withFlags),
+    currentWeekSessions: stored.currentWeekSessions.map(withFlags),
+    ...nextWeekFields(stored, withFlags),
     weeklyOverviews: queue?.weekly_overviews ?? null,
     generationStatus: truth.generationStatus,
     ...programTruthFields(truth),
@@ -140,11 +152,17 @@ export function registerGetActiveProgram(server: McpServer, deps: ActiveProgramD
         const profileId = claims.profile_id;
 
         // Use profile.active_queues as source of truth (matches Flutter app)
-        const [truth, { queueDocs }] = await Promise.all([deps.truth(profileId), deps.queueDocs(profileId)]);
+        const [truth, { queueDocs }, jobs] = await Promise.all([
+          deps.truth(profileId),
+          deps.queueDocs(profileId),
+          deps.jobs ? deps.jobs(profileId).catch(() => []) : Promise.resolve([]),
+        ]);
+        // A failed build with no program since is told, beside a running plan too.
+        const lastBuild = lastBuildOf(jobs, newestQueueMsOf(queueDocs));
 
         if (queueDocs.length === 0) {
           return {
-            content: [{ type: "text" as const, text: JSON.stringify({ programs: [], message: NO_RUNNING_PROGRAM_MESSAGE }) }],
+            content: [{ type: "text" as const, text: JSON.stringify({ programs: [], message: NO_RUNNING_PROGRAM_MESSAGE, ...(lastBuild ? { lastBuild } : {}) }) }],
           };
         }
         if (truth == null) {
@@ -164,6 +182,7 @@ export function registerGetActiveProgram(server: McpServer, deps: ActiveProgramD
           primaryProgramId: truth.primaryQueueId,
           asOf: truth.asOf,
           today: truth.today,
+          ...(lastBuild ? { lastBuild } : {}),
         } as Record<string, unknown>);
 
         logToolCall({

@@ -11,8 +11,10 @@ import assert from "node:assert/strict";
 import {
   type CoreWriteExerciseSpec,
   bridgeFailureResponse,
+  BLOCK_FORMAT_WRITE_FIELDS,
   coreWriteBlockSchema,
   coreWriteExerciseSchema,
+  readBlockFormat,
   flatExercisesToBlocks,
   mapLegacyLoggedExercise,
   mapLegacyPlannedExercise,
@@ -264,4 +266,31 @@ test("unwrapBridgeResult returns the result on success and throws on failure", (
   assert.deepEqual(unwrapBridgeResult(ok), { sessionId: "abc", status: "completed" });
   const failed: BridgeResult = { ok: false, tool: "log_session", error: "boom" };
   assert.throws(() => unwrapBridgeResult(failed), /failed bridge envelope/);
+});
+
+// The block format fields mirror the server's BLOCK_FORMAT_SCHEMA_FIELDS.
+test("coreWriteBlockSchema carries a block format (the server's flat fields) through untouched", () => {
+  const parsed = coreWriteBlockSchema.parse({
+    semanticType: "main", structure: "circuit", rounds: 1,
+    format: "amrap", timeCapMin: 12, formatScore: "rounds_reps", scaling: "ring rows",
+    exercises: [{ name: "Pull-Up", reps: 5 }, { name: "Push-Up", reps: 10 }],
+  });
+  assert.equal(parsed.format, "amrap");
+  assert.equal(parsed.timeCapMin, 12);
+  assert.deepEqual(resolveBlocksInput([parsed], undefined)?.[0].format, "amrap");
+});
+
+test("the block format fields are the server's names, and a kind outside the four is refused", () => {
+  assert.deepEqual(Object.keys(BLOCK_FORMAT_WRITE_FIELDS).sort(),
+    ["format", "formatName", "formatScore", "intervalSec", "restSec", "rules", "scaling", "splits", "timeCapMin", "workSec"]);
+  assert.throws(() => coreWriteBlockSchema.parse({ semanticType: "main", format: "ladder", exercises: [{ name: "Row" }] }));
+  assert.throws(() => coreWriteBlockSchema.parse({ semanticType: "main", format: "emom", intervalSec: 5, exercises: [{ name: "Row" }] }));
+});
+
+test("readBlockFormat reads a stored format back in the write vocabulary", () => {
+  assert.deepEqual(readBlockFormat({ kind: "for_time", name: "Half HYROX simulation", time_cap_sec: 3600, splits: true, rules: "Race weights" }),
+    { format: "for_time", formatName: "Half HYROX simulation", timeCapMin: 60, splits: true, rules: "Race weights" });
+  assert.deepEqual(readBlockFormat({ kind: "emom", interval_sec: 60, rounds: 10 }), { format: "emom", intervalSec: 60, formatRounds: 10 });
+  assert.deepEqual(readBlockFormat(undefined), {});
+  assert.deepEqual(readBlockFormat({ kind: "ladder" }), {});
 });

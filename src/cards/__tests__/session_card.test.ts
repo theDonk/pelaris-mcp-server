@@ -203,3 +203,9 @@ test("withSessionCard: off switch and an empty session leave the plain reply", a
   }
   assert.equal(await withSessionCard(reply, { title: "Empty", blocks: [] }, null, async () => "x", CLAUDE), reply);
 });
+
+test("strength: an open target shows its word", () => {
+  const set = { type: "strength", targetReps: null, targetRepsLabel: "AMRAP", targetWeightKg: 20 };
+  const data = buildSessionCardData({ title: "Press", blocks: [{ exercises: [{ exerciseName: "Bench press", sets: [set, set] }] }] }, null);
+  assert.deepEqual(data?.rows, [{ name: "Bench press", detail: "2 x AMRAP · 20 kg" }]);
+});

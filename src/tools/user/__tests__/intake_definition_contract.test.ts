@@ -71,7 +71,7 @@ function sampleRow(fields: readonly RowField[], parentValues: unknown[]): Record
 /** Every canonical value one answers question takes, built from the definition data alone. */
 function samplesFor(q: Spec): unknown[] {
   const values = valuesOf(q);
-  if (q.answerShape === "activity_rows" || q.answerShape === "best_rows") {
+  if (q.answerShape === "activity_rows" || q.answerShape === "best_rows" || q.answerShape === "event_rows") {
     const rows = (values.length > 0 ? values : [undefined]).map((v) => ({
       ...sampleRow(q.rowFields ?? [], values),
       ...(v !== undefined ? { id: v } : {}),
@@ -144,12 +144,17 @@ test("free text keys, and the coach follow-up family, are accepted under freeTex
 test("a canonical app-shaped payload is accepted as sent", () => {
   const answers = {
     goal_picks: ["race_event"],
-    event_type: "run",
-    event_format: "10 km",
-    event_name: "Sample City 10K",
-    event_date: "2027-03-01",
-    event_target_value: 3000,
-    event_target_metric: "time",
+    events: [
+      {
+        event_type: "run",
+        event_format: "10 km",
+        event_name: "Sample City 10K",
+        event_date: "2027-03-01",
+        event_target_value: 3000,
+        event_target_metric: "time",
+      },
+      { event_type: "run", event_format: "Half marathon", event_name: "Sample Harbour Half", event_date: "2027-05-02" },
+    ],
     activities: [
       {
         id: "run",

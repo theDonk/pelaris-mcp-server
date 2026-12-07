@@ -6,7 +6,7 @@ const COLLECTION = "profiles";
 export function registerProfileTools(server: McpServer): void {
   server.tool(
     "get_user_stats",
-    "Get aggregate user statistics (counts only). No individual profile data is returned — privacy by design.",
+    "Get aggregate user statistics (counts only). No individual profile data is returned, privacy by design.",
     {},
     async () => {
       try {

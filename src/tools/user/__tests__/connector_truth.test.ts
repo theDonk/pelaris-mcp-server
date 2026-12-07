@@ -23,6 +23,7 @@ import {
   type TruthProgram,
 } from "../../shared/training_truth.js";
 import { registerGetActiveProgram, shapeActiveProgram } from "../get_active_program.js";
+import { usualExercisesForOverview } from "../get_training_context.js";
 import { registerGetWeeklyDebrief, shapeDebrief } from "../get_weekly_debrief.js";
 import { consistencyInsight } from "../get_coach_insight.js";
 import { ENTRY_LINK_SCAN } from "../../shared/entry_links.js";
@@ -169,7 +170,7 @@ test("the coach insight says the app's count, with bonus beside it, never as a s
   const behind = consistencyInsight(truthOf().weekCounts);
   assert.equal(behind?.text, "5 of 13 program sessions done this week (plus 4 bonus beyond the program).");
   const done = consistencyInsight({ basis: "program", programCompleted: 4, programPlanned: 4, bonusCompleted: 0, totalCompleted: 4, line: "Program 4 of 4" });
-  assert.match(done?.text ?? "", /All 4 program sessions done this week/);
+  assert.equal(done?.text, "All 4 program sessions done this week.", "the count, no praise added here");
   const noPlan = consistencyInsight({ basis: "program", programCompleted: 0, programPlanned: 0, bonusCompleted: 3, totalCompleted: 3, line: "x" });
   assert.match(noPlan?.text ?? "", /3 sessions done this week, none from a program plan/);
   assert.equal(consistencyInsight(null), null);
@@ -271,6 +272,14 @@ test("shapeActiveProgram omits the next-week fields when the server does not sen
   assert.ok(!("nextWeekNumber" in out));
   assert.ok(!("nextWeekSessions" in out));
   assert.equal(out.currentWeek, 9);
+});
+
+test("get_training_overview lists the athlete's usual exercises from the core, and none from an older core", () => {
+  assert.deepEqual(usualExercisesForOverview({ usualExercises: [{ family: "squat", familyLabel: "Squat", exerciseName: "Goblet Squat" }] }), [
+    { movement: "Squat", family: "squat", exercise: "Goblet Squat" },
+  ]);
+  assert.deepEqual(usualExercisesForOverview({}), []);
+  assert.deepEqual(usualExercisesForOverview(null), []);
 });
 
 test("nextWeekFields (used by get_training_overview) passes through when present, omits when absent, keeps a null number", () => {

@@ -235,3 +235,60 @@ export function summarizeProgram(
     ...adaptationFieldsFor(d),
   };
 }
+
+/**
+ * The newest build that failed, when nothing has been built since.
+ * Reads closed values only (`errorKind`, `recoverable`), never the job's `errorMessage`,
+ * which carries app wording ("Tap Retry"). The guidance tells the assistant to ask the
+ * athlete first, so a failure never turns into a rebuild loop. It says "program limit",
+ * never "charged": a failed build gives its quota slot back, it is not money.
+ *
+ * `newestQueueMs`: when the newest program was created. A failed job older than it is
+ * history. Pass null with no program.
+ */
+export interface LastBuild {
+  status: "failed";
+  errorKind: string | null;
+  recoverable: boolean;
+  nextStep?: "generate_program";
+  nextStepGuidance: string;
+}
+
+export const LAST_BUILD_GUIDANCE =
+  "Your plan did not finish building. Ask the athlete whether to build it again, and only call generate_program if they say yes. " +
+  "A build that does not finish does not count toward their program limit.";
+export const LAST_BUILD_GUIDANCE_NOT_RECOVERABLE =
+  "Your plan did not finish building, and building it again with the same details would not change that. " +
+  "Ask the athlete to check their details in the Pelaris app. A build that does not finish does not count toward their program limit.";
+
+function toMs(v: unknown): number | null {
+  const f = (v as { toMillis?: () => number } | null | undefined)?.toMillis;
+  return typeof f === "function" ? f.call(v) : null;
+}
+
+export function lastBuildOf(
+  jobs: ReadonlyArray<{ data: () => Record<string, unknown> | undefined }>,
+  newestQueueMs: number | null,
+): LastBuild | null {
+  const newest = jobs[0]?.data();
+  if (!newest || newest.status !== "error") return null;
+  const createdMs = toMs(newest.createdAt);
+  if (newestQueueMs != null && createdMs != null && createdMs <= newestQueueMs) return null;
+  const recoverable = newest.recoverable === true;
+  return {
+    status: "failed",
+    errorKind: typeof newest.errorKind === "string" ? newest.errorKind : null,
+    recoverable,
+    ...(recoverable ? { nextStep: "generate_program" as const } : {}),
+    nextStepGuidance: recoverable ? LAST_BUILD_GUIDANCE : LAST_BUILD_GUIDANCE_NOT_RECOVERABLE,
+  };
+}
+
+export function newestQueueMsOf(queueDocs: ReadonlyArray<{ data: () => Record<string, unknown> | undefined }>): number | null {
+  let newest: number | null = null;
+  for (const doc of queueDocs) {
+    const ms = toMs(doc.data()?.date_created);
+    if (ms != null && (newest == null || ms > newest)) newest = ms;
+  }
+  return newest;
+}

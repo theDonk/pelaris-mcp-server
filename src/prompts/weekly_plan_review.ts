@@ -11,7 +11,7 @@ import { z } from "zod";
 export function registerWeeklyPlanReviewPrompt(server: McpServer): void {
   server.prompt(
     "weekly_plan_review",
-    "Generate a weekly training plan review. Analyzes completed sessions, missed sessions, RPE trends, and alignment with program goals. Call get_training_context first to populate the data.",
+    "Generate a weekly training plan review. Analyses completed sessions, missed sessions, RPE trends, and alignment with program goals. Call get_training_overview first to populate the data.",
     {
       weekNumber: z.string().optional().describe("The week number to review (defaults to current week)"),
       focusArea: z.string().optional().describe("Specific area to focus on: consistency, intensity, recovery, technique"),
@@ -38,13 +38,13 @@ function buildWeeklyReviewPrompt(weekNumber?: string, focusArea?: string): strin
 
   return `Review my training for ${weekRef}. ${focusClause}
 
-Please use the get_training_context and get_active_program tools to get my data, then provide:
+Please use the get_training_overview and get_active_program tools to get my data, then provide:
 
-1. **Completion Summary** — How many sessions were completed vs planned? Was the target hit?
-2. **Intensity Check** — What was the average RPE? Is it trending up, down, or stable vs last week?
-3. **Program Alignment** — Are the completed sessions tracking with the program's current phase focus?
-4. **Recovery Signal** — Any signs of accumulated fatigue or insufficient recovery?
-5. **Next Week Outlook** — What should I prioritize next week based on this week's data?
+1. **Completion Summary**, How many sessions were completed vs planned? Was the target hit?
+2. **Intensity Check**, What was the average RPE? Is it trending up, down, or stable vs last week?
+3. **Program Alignment**, Are the completed sessions tracking with the program's current phase focus?
+4. **Recovery Signal**, Any signs of accumulated fatigue or insufficient recovery?
+5. **Next Week Outlook**, What should I prioritise next week based on this week's data?
 
 Keep the review direct and data-specific. Reference actual numbers, session names, and benchmark values where available.`;
 }

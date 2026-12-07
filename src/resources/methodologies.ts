@@ -14,7 +14,7 @@ const SPORT_METHODOLOGIES = {
       methodologies: [
         { id: "5_3_1", name: "5/3/1 (Wendler)", focus: "Slow, steady strength gains with submaximal training" },
         { id: "531_bbb", name: "5/3/1 Boring But Big", focus: "Hypertrophy supplement to 5/3/1 base" },
-        { id: "gzcl", name: "GZCL Method", focus: "Tiered approach — heavy compound, moderate volume, light accessories" },
+        { id: "gzcl", name: "GZCL Method", focus: "Tiered approach, heavy compound, moderate volume, light accessories" },
         { id: "nsuns", name: "nSuns LP", focus: "High-volume linear progression for intermediates" },
         { id: "phat", name: "PHAT", focus: "Power + hypertrophy across the week" },
         { id: "push_pull_legs", name: "Push/Pull/Legs", focus: "Movement-pattern split for balanced development" },
@@ -24,9 +24,9 @@ const SPORT_METHODOLOGIES = {
     {
       sport: "Running",
       methodologies: [
-        { id: "80_20_running", name: "80/20 Running", focus: "80% easy, 20% hard — polarized approach" },
+        { id: "80_20_running", name: "80/20 Running", focus: "80% easy, 20% hard, polarised approach" },
         { id: "daniels_running", name: "Jack Daniels' VDOT", focus: "Pace-zone training based on race equivalency" },
-        { id: "hansons", name: "Hansons Method", focus: "Cumulative fatigue — simulate race-day legs" },
+        { id: "hansons", name: "Hansons Method", focus: "Cumulative fatigue, simulate race-day legs" },
         { id: "higdon", name: "Hal Higdon", focus: "Accessible programs for beginners to advanced" },
         { id: "lydiard", name: "Lydiard Base Building", focus: "Aerobic base before sharpening" },
         { id: "maf", name: "MAF (Maffetone)", focus: "Heart-rate-based aerobic development" },
@@ -38,14 +38,14 @@ const SPORT_METHODOLOGIES = {
       sport: "Swimming",
       methodologies: [
         { id: "usrpt", name: "USRPT (Ultra-Short Race Pace Training)", focus: "Race-pace intervals with failure-based sets" },
-        { id: "total_immersion", name: "Total Immersion", focus: "Efficiency-first — reduce drag, improve stroke" },
+        { id: "total_immersion", name: "Total Immersion", focus: "Efficiency-first, reduce drag, improve stroke" },
         { id: "swim_smooth", name: "Swim Smooth", focus: "Swim-type profiling with targeted drills" },
       ],
     },
     {
       sport: "Cycling",
       methodologies: [
-        { id: "sweet_spot", name: "Sweet Spot Training", focus: "88-94% FTP — maximum adaptation per time invested" },
+        { id: "sweet_spot", name: "Sweet Spot Training", focus: "88-94% FTP, maximum adaptation per time invested" },
         { id: "polarised_cycling", name: "Polarised Cycling", focus: "80% zone 1-2, 20% zone 4-5" },
         { id: "coggan_zones", name: "Coggan Power Zones", focus: "Power-based training with 7 zones" },
         { id: "traditional_base", name: "Traditional Base", focus: "High-volume low-intensity base building" },
@@ -69,7 +69,7 @@ const SPORT_METHODOLOGIES = {
     {
       sport: "General Fitness",
       methodologies: [
-        { id: "general_fitness", name: "General Fitness", focus: "Balanced approach — strength, cardio, flexibility" },
+        { id: "general_fitness", name: "General Fitness", focus: "Balanced approach, strength, cardio, flexibility" },
       ],
     },
   ],
