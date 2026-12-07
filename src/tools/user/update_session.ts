@@ -67,7 +67,7 @@ export function registerUpdateSession(server: McpServer): void {
           .string()
           .max(200)
           .optional()
-          .describe("Updated session focus area"),
+          .describe("A short description of the session. To rename it, pass title."),
         durationMinutes: z
           .number()
           .int()
