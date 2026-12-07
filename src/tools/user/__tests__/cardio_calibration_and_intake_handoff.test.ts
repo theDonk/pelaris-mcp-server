@@ -227,3 +227,10 @@ test("an open set reads as words, never the stored negative number", () => {
   const plain = mapDiarySessionSet({ type: "strength", target_reps: 5, actual_reps: 4 });
   assert.equal("targetRepsLabel" in plain || "actualRepsLabel" in plain, false);
 });
+
+test("a hold carries its time and no reps, whatever placeholder is stored", () => {
+  for (const stored of [1, 0]) {
+    const set = mapDiarySessionSet({ type: "strength", target_reps: stored, actual_reps: stored, target_duration_sec: 45 });
+    assert.deepEqual([set.targetReps, set.actualReps, set.targetDurationSec, set.summary], [null, null, 45, "45s hold"], `placeholder ${stored}`);
+  }
+});

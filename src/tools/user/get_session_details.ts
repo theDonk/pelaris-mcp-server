@@ -58,13 +58,16 @@ export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, u
         : typeof targetDurationSec === "number" && targetDurationSec > 0
           ? targetDurationSec
           : null;
+    // A set with a stated time is a hold: its result is the time, whatever rep placeholder is stored.
+    const timed = typeof targetDurationSec === "number" && targetDurationSec > 0;
+    const placeholder = (reps: unknown) => timed || (holdSec != null && reps === 1);
     return {
       type: "strength",
       targetWeightKg: s.target_weight_kg ?? null,
-      ...repsFields("targetReps", holdSec != null && s.target_reps === 1 ? null : s.target_reps),
+      ...repsFields("targetReps", placeholder(s.target_reps) ? null : s.target_reps),
       targetRpe: s.target_rpe ?? null,
       actualWeightKg: s.actual_weight_kg ?? null,
-      ...repsFields("actualReps", holdSec != null && s.actual_reps === 1 ? null : s.actual_reps),
+      ...repsFields("actualReps", placeholder(s.actual_reps) ? null : s.actual_reps),
       actualRpe: s.actual_rpe ?? null,
       ...(targetDurationSec != null || actualDurationSec != null
         ? {
