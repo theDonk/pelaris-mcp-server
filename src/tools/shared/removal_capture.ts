@@ -16,6 +16,7 @@
  */
 
 import { db, profileSubcollection } from "../../firestore-client.js";
+import { sessionNameOf } from "./stored_session.js";
 
 export const GATEWAY_CAPTURE_REQUESTED_BY = {
   delete: "mcp_delete",
@@ -54,7 +55,7 @@ export function describeRemoved(data: Record<string, unknown>): RemovedSummary {
   }
   const date = str(data.scheduled_date)?.slice(0, 10);
   return {
-    title: str(data.title) ?? str(data.focus),
+    title: sessionNameOf(data) ?? str(data.title) ?? str(data.focus),
     scheduledDate: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined,
     exerciseNames: names,
   };

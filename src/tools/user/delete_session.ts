@@ -104,6 +104,7 @@ export function registerDeleteSession(server: McpServer): void {
           profileId, kind: "delete", sessionOrQueueId: params.sessionId, previous: data, targetType: "diary_session",
         });
         await docRef.delete();
+        const removed = describeRemoved(data);
 
         logToolCall({
           requestId,
@@ -120,9 +121,9 @@ export function registerDeleteSession(server: McpServer): void {
             text: JSON.stringify({
               success: true,
               deletedSessionId: params.sessionId,
-              removed: describeRemoved(data),
+              removed,
               captured,
-              message: `Session "${data.title || params.sessionId}" deleted`,
+              message: `Session "${removed.title ?? params.sessionId}" deleted`,
             }),
           }],
         };
@@ -195,7 +196,8 @@ export function registerDeleteSession(server: McpServer): void {
                 profileId, kind: "bulkDelete", sessionOrQueueId: sessionId, previous: data, targetType: "diary_session",
               });
               await doc.ref.delete();
-              return { sessionId, success: true, title: data.title || sessionId, removed: describeRemoved(data), captured };
+              const removed = describeRemoved(data);
+              return { sessionId, success: true, title: removed.title ?? sessionId, removed, captured };
             } catch (err) {
               if (err instanceof OwnershipError) {
                 // ownershipCode is an internal error-taxonomy enum; surface only

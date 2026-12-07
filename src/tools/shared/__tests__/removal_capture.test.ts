@@ -93,3 +93,11 @@ test("no gateway tool accepts or writes the coach autonomy switch (invariant, de
   }
   assert.deepEqual(offenders, []);
 });
+
+test("what was removed is named the way the app names it, not the stored \"Program: Name\"", () => {
+  const row = { title: "Base Block: CSS Set", session_focus: "CSS Set", origin_queue_id: "q1" };
+  assert.equal(describeRemoved(row).title, "CSS Set");
+  assert.equal(describeRemoved({ title: "Planned Session" }).title, "Planned Session", "no name: the stored title stays");
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "user", "delete_session.js"), "utf8");
+  assert.doesNotMatch(source, /data\.title/, "both delete replies use the name from describeRemoved");
+});
