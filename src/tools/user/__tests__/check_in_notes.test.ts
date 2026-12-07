@@ -25,15 +25,18 @@ function truth(notes: typeof NOTES | null): TrainingTruth {
   };
 }
 
-async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS; now?: string; timezone?: unknown } = {}) {
-  const ids: string[] = [];
+async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS; coreError?: string } = {}) {
   const asked: unknown[] = [];
-  const written: Record<string, unknown>[] = [];
+  const written: Array<{ tool: string; profileId: string; input: Record<string, unknown> }> = [];
   const session = await openToolSession((server) =>
     registerCheckIn(server, {
-      write: async (_profileId, docId, data) => { ids.push(docId); written.push(data); },
-      profile: async () => (opts.timezone === undefined ? {} : { timezone: opts.timezone }),
-      ...(opts.now ? { now: () => new Date(opts.now!) } : {}),
+      // The core answers with the athlete's own day, and a rule-made note this tool never passes on.
+      bridge: async (tool, profileId, input) => {
+        written.push({ tool, profileId, input });
+        return opts.coreError
+          ? { ok: false, tool, error: opts.coreError }
+          : { ok: true, tool, result: { date: "2026-12-07", status: "created", coachingNote: "Readiness is very low today." } };
+      },
       truth: async (_id, input) => {
         asked.push(input);
         if (opts.fail) throw new Error("bridge down");
@@ -43,7 +46,7 @@ async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth 
   try {
     const listed = await session.listedTool("daily_check_in");
     const reply = (await captureLogs(() => session.call("daily_check_in", args, opts.claims ?? READ_CLAIMS))).value;
-    return { reply, asked, written, listed, ids };
+    return { reply, asked, written, listed };
   } finally {
     await session.close();
   }
@@ -105,18 +108,22 @@ test("the description says the notes are the coach's stored notes, not a rule's"
   assert.match(String(listed?.description), /coach's notes for today/i);
 });
 
-test("the day is the athlete's own day, the id the app reads: their stored timezone, UTC without one", async () => {
-  // Sunday 20:00 UTC is Monday 7 am in Sydney and Sunday noon in Los Angeles.
-  const now = "2026-12-06T20:00:00Z";
-  const cases: [unknown, string][] = [
-    ["Australia/Sydney", "2026-12-07"], ["America/Los_Angeles", "2026-12-06"],
-    [undefined, "2026-12-06"], ["  ", "2026-12-06"], ["Not/AZone", "2026-12-06"],
-  ];
-  for (const [timezone, day] of cases) {
-    const { reply, ids, written } = await checkIn({ readiness: 6 }, { now, timezone });
-    assert.equal(reply.isError, false);
-    assert.deepEqual(ids, [`checkin_daily_${day.replace(/-/g, "")}`], String(timezone));
-    assert.equal(JSON.parse(reply.text).date, day);
-    assert.equal((written[0]!["period_start"] as Date).toISOString(), `${day}T00:00:00.000Z`);
-  }
+test("the check-in is written by the core's one writer, with everything the athlete said, and the day is the core's", async () => {
+  const { reply, written } = await checkIn({ readiness: 6, soreness: 4, sleepQuality: 7, mood: "good", notes: "Fine." });
+  assert.deepEqual(written, [{
+    tool: "check_in", profileId: TEST_CLAIMS.profile_id,
+    input: { readiness: 6, soreness: 4, sleepQuality: 7, mood: "good", notes: "Fine." },
+  }]);
+  const body = JSON.parse(reply.text);
+  assert.equal(body.date, "2026-12-07");
+  assert.match(body.message, /^Check-in recorded for Mon 7 Dec: readiness 6\/10$/);
+  const bare = await checkIn({ readiness: 6 });
+  assert.deepEqual(bare.written[0]!.input, { readiness: 6 }, "nothing the athlete did not say is sent");
+});
+
+test("a check-in the core refused is an error, never reported as recorded", async () => {
+  const { reply, asked } = await checkIn({ readiness: 6 }, { coreError: "unavailable" });
+  assert.equal(reply.isError, true);
+  assert.doesNotMatch(reply.text, /recorded for/);
+  assert.deepEqual(asked, []);
 });
