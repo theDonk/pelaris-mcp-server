@@ -166,7 +166,7 @@ export function registerGetSessionDetails(server: McpServer): void {
             structure: block.type ?? null,
             rounds: block.rounds ?? null,
             semanticType: block.semantic_type || null,
-            // Pelaris 1.7 CF1 (PEL-1814): a block against the clock, in the write vocabulary.
+            // A block against the clock, in the write vocabulary.
             ...readBlockFormat(block.format),
             ...(typeof block.drill_instruction === "string" ? { instruction: block.drill_instruction } : {}),
             exercises: exercises.map((ex) => {

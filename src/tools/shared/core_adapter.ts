@@ -98,7 +98,7 @@ export const coreWriteExerciseSchema = z.object({
 });
 
 /**
- * Pelaris 1.7 CF1 (PEL-1814): the block format fields, mirrored from the Pelaris server's
+ * The block format fields, mirrored from the Pelaris server's
  * `models/block_format.ts` (BLOCK_FORMAT_SCHEMA_FIELDS and BLOCK_FORMAT_LIMITS). Four kinds chosen by
  * the clock and the score, never by a sport: for_time, amrap, emom, intervals ("none": no clock).
  * Rounds are the block's own `rounds`. The server's `blockFormatOf` is the one validator: a value it
@@ -161,7 +161,7 @@ export const coreWriteBlockSchema = z.object({
     .optional()
     .describe("Equipment annotations for the block (swim: 'pull buoy', 'fins', 'kickboard')"),
   exercises: z.array(coreWriteExerciseSchema).min(1).max(30).describe("Exercises within the block (max 30)"),
-  // Pelaris 1.7 CF1 (PEL-1814): a block against the clock, the same flat fields the Pelaris program
+  // A block against the clock, the same flat fields the Pelaris program
   // writer uses. Optional; the server validates them (one validator) and writes the format's words.
   ...BLOCK_FORMAT_WRITE_FIELDS,
 });

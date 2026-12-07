@@ -1,7 +1,6 @@
 /**
- * daily_check_in no longer speaks as the coach by fixed rules (Brad's named yes, Sat 5 Dec 2026:
- * "retire the four rule-made notes on the connector check_in tool"). It returns the coach's STORED
- * notes for today, the same ones get_coach_insight reads. node:test, no network, no Firestore.
+ * daily_check_in does not speak as the coach by fixed rules. It returns the coach's STORED notes
+ * for today, the same ones get_coach_insight reads. node:test, no network, no Firestore.
  * Synthetic data only.
  */
 import { test } from "node:test";
@@ -80,7 +79,8 @@ test("nothing stored: no notes, an honest message, the check-in still recorded",
   const { reply } = await checkIn({ readiness: 3 }, { t: truth(null) });
   const body = JSON.parse(reply.text);
   assert.deepEqual(body.notes, []);
-  assert.equal(body.message, `Check-in recorded for ${body.date}: readiness 3/10`);
+  assert.match(body.message, /^Check-in recorded for (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}: readiness 3\/10$/, "the date reads like Sun 4 Oct, never ISO");
+  assert.match(body.date, /^\d{4}-\d{2}-\d{2}$/, "the machine field stays ISO");
 });
 
 test("a failed read of the notes never fails the check-in", async () => {

@@ -6,9 +6,8 @@
  * with a deterministic document ID to prevent duplicates for the same day.
  *
  * The reply carries the coach's STORED notes for today (the ones get_coach_insight
- * reads), never a line made by a fixed rule. Four rule-made notes (very low readiness,
- * below-average readiness, high soreness, poor sleep) were retired on Brad's named yes,
- * Sat 5 Dec 2026. A check-in never waits on the coach: no note is written here.
+ * reads), never a line made by a fixed rule. A check-in never waits on the coach: no
+ * note is written here.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -20,6 +19,7 @@ import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
 import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { readTrainingTruth, type TruthReader } from "../shared/training_truth.js";
+import { shortDateLabel } from "../../cards/format.js";
 
 const VALID_MOODS = [
   "great", "good", "okay", "tired", "stressed", "sore",
@@ -144,7 +144,7 @@ export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void
           mood: params.mood ?? null,
           notes,
           status: "recorded",
-          message: `Check-in recorded for ${today}: readiness ${params.readiness}/10${notes.length > 0 ? ", the coach's notes for today are attached" : ""}`,
+          message: `Check-in recorded for ${shortDateLabel(today)}: readiness ${params.readiness}/10${notes.length > 0 ? ", the coach's notes for today are attached" : ""}`,
         });
 
         logToolCall({

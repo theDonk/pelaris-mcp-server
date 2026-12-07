@@ -86,8 +86,8 @@ export function registerGetCoachInsight(
 
         const profileId = claims.profile_id;
 
-        // The app's note for today, and the week's counts, from one backend read. Asking counts as an open:
-        // the backend writes the note if there is none yet.
+        // The app's stored note for today, and the week's counts, from one backend read. Reading only:
+        // nothing is written when there is no note.
         const truth = await deps.truth(profileId, { include_brief: true });
         const notes = (truth?.brief?.notes ?? []).map((n) => ({
           label: n.label,

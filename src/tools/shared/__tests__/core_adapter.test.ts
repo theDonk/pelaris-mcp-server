@@ -268,7 +268,7 @@ test("unwrapBridgeResult returns the result on success and throws on failure", (
   assert.throws(() => unwrapBridgeResult(failed), /failed bridge envelope/);
 });
 
-// Pelaris 1.7 CF1 (PEL-1814): the block format fields mirror the server's BLOCK_FORMAT_SCHEMA_FIELDS.
+// The block format fields mirror the server's BLOCK_FORMAT_SCHEMA_FIELDS.
 test("coreWriteBlockSchema carries a block format (the server's flat fields) through untouched", () => {
   const parsed = coreWriteBlockSchema.parse({
     semanticType: "main", structure: "circuit", rounds: 1,

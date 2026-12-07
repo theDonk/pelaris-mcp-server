@@ -33,7 +33,7 @@ export interface ProgramStatusDeps {
   activePrograms: (profileId: string) => Promise<{ profileData: Raw; queueDocs: FirebaseFirestore.DocumentSnapshot[] }>;
   /** Their latest programs, newest first, with their profile (for each program's entry in their list). */
   history: (profileId: string) => Promise<{ profileData: Raw; docs: FirebaseFirestore.QueryDocumentSnapshot[] }>;
-  /** Recent background build jobs (1.6.6 C1), optional so existing test mocks remain valid. */
+  /** Recent background build jobs, optional so existing test mocks remain valid. */
   activeBuilds?: (profileId: string) => Promise<FirebaseFirestore.QueryDocumentSnapshot[]>;
 }
 
@@ -88,7 +88,7 @@ export function registerGetProgramStatus(server: McpServer, deps: ProgramStatusD
         const profileId = claims.profile_id;
 
         if (params.action === "get_current") {
-          // Use profile.active_queues as source of truth, plus in-flight background builds (1.6.6 C1).
+          // Use profile.active_queues as source of truth, plus in-flight background builds.
           const [{ profileData, queueDocs }, jobDocs] = await Promise.all([
             deps.activePrograms(profileId),
             deps.activeBuilds ? deps.activeBuilds(profileId) : Promise.resolve([]),

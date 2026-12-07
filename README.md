@@ -15,11 +15,11 @@ Settings → Apps → Add → enter the MCP Server URL above
 Settings → Connectors → Add Custom → enter the MCP Server URL above → Advanced Settings → Client ID: `pelaris-claude`
 
 ### Any MCP Client
-Connect to `https://api.pelaris.io/mcp` — supports OAuth 2.0 with PKCE and Dynamic Client Registration.
+Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dynamic Client Registration.
 
-## Tools (32)
+## Tools (33)
 
-### Read Tools (15)
+### Read Tools (16)
 | Tool | Description |
 |------|-------------|
 | `get_training_overview` | View your training context, active programs, and recent sessions |
