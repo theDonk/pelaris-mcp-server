@@ -3,7 +3,8 @@
  * Scope: training:write
  *
  * Records a daily readiness check-in. Writes to the checkins subcollection
- * with a deterministic document ID to prevent duplicates for the same day.
+ * with a deterministic document ID to prevent duplicates for the same day. The day is
+ * the athlete's own (profile `timezone`), the one the app reads.
  *
  * The reply carries the coach's STORED notes for today (the ones get_coach_insight
  * reads), never a line made by a fixed rule. A check-in never waits on the coach: no
@@ -12,7 +13,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { profileSubcollection } from "../../firestore-client.js";
+import { db, profileSubcollection } from "../../firestore-client.js";
+import { localDayKeyOf } from "../../connector/return_hook.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
 import { checkWriteRateLimit } from "../../middleware/rate-limiter.js";
@@ -30,6 +32,13 @@ const VALID_MOODS = [
 export interface CheckInDeps {
   write?: (profileId: string, docId: string, data: Record<string, unknown>) => Promise<void>;
   truth?: TruthReader;
+  profile?: (profileId: string) => Promise<Record<string, unknown> | null>;
+  now?: () => Date;
+}
+
+async function readProfile(profileId: string): Promise<Record<string, unknown> | null> {
+  const snap = await db.collection("profiles").doc(profileId).get();
+  return snap.data() ?? null;
 }
 
 async function writeCheckin(profileId: string, docId: string, data: Record<string, unknown>): Promise<void> {
@@ -40,6 +49,8 @@ async function writeCheckin(profileId: string, docId: string, data: Record<strin
 export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void {
   const write = deps.write ?? writeCheckin;
   const readTruth = deps.truth ?? readTrainingTruth;
+  const profile = deps.profile ?? readProfile;
+  const clock = deps.now ?? (() => new Date());
   server.registerTool(
     "daily_check_in",
     {
@@ -102,10 +113,10 @@ export function registerCheckIn(server: McpServer, deps: CheckInDeps = {}): void
         }
 
         const profileId = claims.profile_id;
-        const today = new Date().toISOString().split("T")[0];
+        const now = clock();
+        const today = localDayKeyOf(now.getTime(), await profile(profileId));
         const docId = `checkin_daily_${today.replace(/-/g, "")}`;
 
-        const now = new Date();
         const periodStart = new Date(`${today}T00:00:00.000Z`);
         const periodEnd = new Date(`${today}T23:59:59.999Z`);
 

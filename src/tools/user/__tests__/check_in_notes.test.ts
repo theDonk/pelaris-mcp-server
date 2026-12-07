@@ -25,12 +25,15 @@ function truth(notes: typeof NOTES | null): TrainingTruth {
   };
 }
 
-async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS } = {}) {
+async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth | null; fail?: boolean; claims?: typeof READ_CLAIMS; now?: string; timezone?: unknown } = {}) {
+  const ids: string[] = [];
   const asked: unknown[] = [];
   const written: Record<string, unknown>[] = [];
   const session = await openToolSession((server) =>
     registerCheckIn(server, {
-      write: async (_profileId, _docId, data) => { written.push(data); },
+      write: async (_profileId, docId, data) => { ids.push(docId); written.push(data); },
+      profile: async () => (opts.timezone === undefined ? {} : { timezone: opts.timezone }),
+      ...(opts.now ? { now: () => new Date(opts.now!) } : {}),
       truth: async (_id, input) => {
         asked.push(input);
         if (opts.fail) throw new Error("bridge down");
@@ -40,7 +43,7 @@ async function checkIn(args: Record<string, unknown>, opts: { t?: TrainingTruth 
   try {
     const listed = await session.listedTool("daily_check_in");
     const reply = (await captureLogs(() => session.call("daily_check_in", args, opts.claims ?? READ_CLAIMS))).value;
-    return { reply, asked, written, listed };
+    return { reply, asked, written, listed, ids };
   } finally {
     await session.close();
   }
@@ -100,4 +103,20 @@ test("without coach:read the notes are not read at all", async () => {
 test("the description says the notes are the coach's stored notes, not a rule's", async () => {
   const { listed } = await checkIn({ readiness: 7 }, { t: truth(NOTES) });
   assert.match(String(listed?.description), /coach's notes for today/i);
+});
+
+test("the day is the athlete's own day, the id the app reads: their stored timezone, UTC without one", async () => {
+  // Sunday 20:00 UTC is Monday 7 am in Sydney and Sunday noon in Los Angeles.
+  const now = "2026-12-06T20:00:00Z";
+  const cases: [unknown, string][] = [
+    ["Australia/Sydney", "2026-12-07"], ["America/Los_Angeles", "2026-12-06"],
+    [undefined, "2026-12-06"], ["  ", "2026-12-06"], ["Not/AZone", "2026-12-06"],
+  ];
+  for (const [timezone, day] of cases) {
+    const { reply, ids, written } = await checkIn({ readiness: 6 }, { now, timezone });
+    assert.equal(reply.isError, false);
+    assert.deepEqual(ids, [`checkin_daily_${day.replace(/-/g, "")}`], String(timezone));
+    assert.equal(JSON.parse(reply.text).date, day);
+    assert.equal((written[0]!["period_start"] as Date).toISOString(), `${day}T00:00:00.000Z`);
+  }
 });
