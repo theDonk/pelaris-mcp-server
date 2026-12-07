@@ -7,7 +7,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { profileSubcollection } from "../../firestore-client.js";
+import { getActiveQueueDocuments, profileSubcollection } from "../../firestore-client.js";
+import { sessionNameOf, timeOfDayOf } from "../shared/stored_session.js";
 import { scrubDocument } from "../../scrubber.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
@@ -85,7 +86,35 @@ export function mapDiarySessionSet(s: Record<string, unknown>): Record<string, u
   };
 }
 
-export function registerGetSessionDetails(server: McpServer): void {
+/** The reads of a session and of the plan rows behind it, injectable for tests. */
+export interface SessionDetailsDeps {
+  diary?: (profileId: string, sessionId: string) => Promise<{ id: string; exists: boolean; data: () => FirebaseFirestore.DocumentData | undefined }>;
+  /** The sessions of one plan, or of every running plan when no plan is named. */
+  planRows?: (profileId: string, queueId: string | null) => Promise<Array<Record<string, unknown>>>;
+}
+
+async function readPlanRows(profileId: string, queueId: string | null): Promise<Array<Record<string, unknown>>> {
+  const docs = queueId
+    ? [await profileSubcollection(profileId, "queues").doc(queueId).get()]
+    : (await getActiveQueueDocuments(profileId)).queueDocs;
+  return docs.flatMap((doc) => (doc.data()?.sessions ?? []) as Array<Record<string, unknown>>);
+}
+
+export function registerGetSessionDetails(server: McpServer, deps: SessionDetailsDeps = {}): void {
+  const readDiary = deps.diary ?? ((profileId: string, sessionId: string) => profileSubcollection(profileId, "diary").doc(sessionId).get());
+  const planRows = deps.planRows ?? readPlanRows;
+  // The day part lives on the plan session only. Read only; a failed read leaves it out.
+  const timeOfDayFor = async (profileId: string, queueId: string | null, planSessionId: unknown) => {
+    if (typeof planSessionId !== "string" || !planSessionId) return null;
+    try {
+      const row = (await planRows(profileId, queueId)).find((s) => s.id === planSessionId);
+      return timeOfDayOf(row?.time_of_day) ?? null;
+    } catch (error) {
+      console.warn(`[get_session_details] plan read failed: ${(error as Error).message}`);
+      return null;
+    }
+  };
+
   server.registerTool(
     "get_session_details",
     {
@@ -111,7 +140,7 @@ export function registerGetSessionDetails(server: McpServer): void {
         }
 
         const profileId = claims.profile_id;
-        const sessionDoc = await profileSubcollection(profileId, "diary").doc(sessionId).get();
+        const sessionDoc = await readDiary(profileId, sessionId);
 
         if (!sessionDoc.exists) {
           // F1 fix (ST-6 / Unified Uplift G2): the session may be queue-resident
@@ -127,7 +156,8 @@ export function registerGetSessionDetails(server: McpServer): void {
           try {
             const bridged = await callCoreBridge("get_session_details", profileId, { sessionId });
             if (bridged.ok && bridged.result != null) {
-              const resolved = scrubDocument(bridged.result as Record<string, unknown>);
+              const planned = bridged.result as Record<string, unknown>;
+              const resolved = scrubDocument({ ...planned, timeOfDay: await timeOfDayFor(profileId, null, planned.sessionId) });
               logToolCall({
                 requestId,
                 tool: "get_session_details",
@@ -207,8 +237,11 @@ export function registerGetSessionDetails(server: McpServer): void {
 
         const session = {
           sessionId: sessionDoc.id,
-          title: d.title,
+          title: sessionNameOf(d) ?? d.title,
           scheduledDate: d.scheduled_date,
+          timeOfDay: typeof d.origin_queue_id === "string"
+            ? await timeOfDayFor(profileId, d.origin_queue_id, d.origin_queue_session_id)
+            : null,
           status: d.status || (d.is_completed ? "completed" : "planned"),
           sessionType: d.session_type || null,
           sessionFocus: d.session_focus || null,

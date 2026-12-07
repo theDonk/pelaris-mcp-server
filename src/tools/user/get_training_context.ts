@@ -21,6 +21,7 @@ import { getRequestAuth } from "../../request-context.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { WEEK_MEANING_NOTE, nextWeekFields, programTruthFields, readTrainingTruth, type TrainingTruth, type TruthReader } from "../shared/training_truth.js";
 import { adaptationFieldsFor, withSignedAdaptationLink } from "../shared/program-utils.js";
+import { sessionNameOf, weekSessionsAsStored } from "../shared/stored_session.js";
 
 /** An injury id as the core issues it. */
 const INJURY_ID = /^inj_[0-9a-f]{10}$/;
@@ -61,6 +62,31 @@ export function usualExercisesForOverview(
   truth: Pick<TrainingTruth, "usualExercises"> | null | undefined,
 ): Array<{ movement: string; family: string; exercise: string }> {
   return (truth?.usualExercises ?? []).map((u) => ({ movement: u.familyLabel, family: u.family, exercise: u.exerciseName }));
+}
+
+/**
+ * One recent diary row. The name is the stored one; the type is the row's own, or its plan
+ * session's slot. A row that stores neither has no type: nothing is read off the title.
+ */
+export function recentSessionOf(
+  sessionId: string,
+  d: FirebaseFirestore.DocumentData,
+  queueById: Map<string, FirebaseFirestore.DocumentData>,
+) {
+  const planRows = (queueById.get(d.origin_queue_id)?.sessions ?? []) as Array<Record<string, unknown>>;
+  const slotType = planRows.find((s) => s.id === d.origin_queue_session_id)?.slot_type;
+  return {
+    sessionId,
+    title: sessionNameOf(d) ?? d.title,
+    scheduledDate: d.scheduled_date,
+    status: d.status || (d.is_completed ? "completed" : "planned"),
+    sessionType: (d.session_type || d.sessionType || slotType || null) as string | null,
+    sessionFocus: d.session_focus || d.sessionFocus || null,
+    rpe: d.feedback?.rpe || null,
+    feedbackTags: d.feedback?.tags || [],
+    dataQuality: d.data_quality || null,
+    blockCount: (d.blocks || []).length,
+  };
 }
 
 export function registerGetTrainingContext(
@@ -150,7 +176,7 @@ export function registerGetTrainingContext(
             completedSessions: p.completion.sessionsCompleted,
             currentWeek: p.currentWeek,
             currentPhase: p.phase ? { phase: p.phase.phase, focus: p.phase.focus } : null,
-            ...nextWeekFields(p),
+            ...nextWeekFields(p.nextWeekSessions ? { ...p, nextWeekSessions: weekSessionsAsStored(p.nextWeekSessions, d.sessions) } : p),
             generationStatus: p.generationStatus,
             ...programTruthFields(p),
             ...adaptationFieldsFor(d, p.buildState),
@@ -196,33 +222,7 @@ export function registerGetTrainingContext(
         };
 
         // Recent diary entries
-        const recentSessions = diarySnap.docs.map((doc) => {
-          const d = doc.data();
-          // session_type may be absent on older diary docs — fall back to
-          // sessionType (camelCase variant) then infer from title keywords
-          let sessionType: string | null = d.session_type || d.sessionType || null;
-          if (!sessionType && d.title) {
-            const titleLower = (d.title as string).toLowerCase();
-            if (titleLower.includes("swim")) sessionType = "swim";
-            else if (titleLower.includes("run")) sessionType = "run";
-            else if (titleLower.includes("ride") || titleLower.includes("cycl")) sessionType = "ride";
-            else if (titleLower.includes("strength") || titleLower.includes("lift")) sessionType = "strength";
-            else if (titleLower.includes("mobility") || titleLower.includes("yoga")) sessionType = "mobility";
-            else if (titleLower.includes("hiit")) sessionType = "hiit";
-          }
-          return {
-            sessionId: doc.id,
-            title: d.title,
-            scheduledDate: d.scheduled_date,
-            status: d.status || (d.is_completed ? "completed" : "planned"),
-            sessionType,
-            sessionFocus: d.session_focus || d.sessionFocus || null,
-            rpe: d.feedback?.rpe || null,
-            feedbackTags: d.feedback?.tags || [],
-            dataQuality: d.data_quality || null,
-            blockCount: (d.blocks || []).length,
-          };
-        });
+        const recentSessions = diarySnap.docs.map((doc) => recentSessionOf(doc.id, doc.data(), queueById));
 
         // Check-ins
         const checkins = checkinsSnap.docs.map((doc) => {

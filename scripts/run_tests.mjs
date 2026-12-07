@@ -37,6 +37,7 @@ export const TEST_FILES = [
   "dist/tools/shared/__tests__/entry_links.test.js",
   "dist/tools/shared/__tests__/removal_capture.test.js",
   "dist/tools/shared/__tests__/session_sources.test.js",
+  "dist/tools/shared/__tests__/stored_session.test.js",
   "dist/tools/user/__tests__/connector_truth.test.js",
   "dist/tools/user/__tests__/get_coach_insight_brief.test.js",
   "dist/tools/user/__tests__/check_in_notes.test.js",
