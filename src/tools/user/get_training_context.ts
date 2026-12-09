@@ -52,6 +52,24 @@ export function activeInjuriesWithIds(entries: unknown): Array<{ injuryId: strin
   return out;
 }
 
+/** The athlete's kit details as stored (free text), or null when there are none. */
+export function equipmentNotesForOverview(raw: unknown): string | null {
+  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+/** The exercises the athlete cannot or will not do, as name and optional reason (empty when none). */
+export function avoidedExercisesForOverview(raw: unknown): Array<{ name: string; reason?: string }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ name: string; reason?: string }> = [];
+  for (const item of raw) {
+    if (item == null || typeof item !== "object") continue;
+    const e = item as Record<string, unknown>;
+    if (typeof e.name !== "string" || e.name.trim().length === 0) continue;
+    out.push(typeof e.reason === "string" && e.reason.trim().length > 0 ? { name: e.name.trim(), reason: e.reason.trim() } : { name: e.name.trim() });
+  }
+  return out;
+}
+
 /** The program truth this tool reads, injectable for tests. */
 export interface TrainingContextDeps {
   truth: TruthReader;
@@ -212,6 +230,10 @@ export function registerGetTrainingContext(
           sessionsPerWeek: profileData.preferences?.sessions_per_week || profileData.availability?.days_per_week || null,
           preferredUnits: profileData.preferredUnits || profileData.preferred_units || "metric",
           cardioTargetMode,
+          // Kit details and exercises to avoid, as the athlete set them. Change them with update_profile.
+          equipmentNotes: equipmentNotesForOverview(profileData.training_context?.equipment_notes),
+          avoidedExercises: avoidedExercisesForOverview(profileData.training_context?.avoided_exercises),
+          ...(typeof profileData.preferences?.hr_zone_model === "string" ? { hrZoneModel: profileData.preferences.hr_zone_model } : {}),
           hasInjuries: !!profileData.training_context?.injury_history || activeInjuries.length > 0,
           // Active injuries that carry a stored id, as closed values, so a
           // connector can update or resolve one with record_injury. No notes.

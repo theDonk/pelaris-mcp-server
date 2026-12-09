@@ -44,7 +44,7 @@ process.env.CF_BASE_URL = `http://127.0.0.1:${(bridgeStub.address() as AddressIn
 
 const { registerAddInjury, RECORD_INJURY_DESCRIPTION } = await import("../add_injury.js");
 const { registerUpdateUserProfile, teamSportField, usualExerciseField } = await import("../update_user_profile.js");
-const { activeInjuriesWithIds } = await import("../get_training_context.js");
+const { activeInjuriesWithIds, equipmentNotesForOverview, avoidedExercisesForOverview } = await import("../get_training_context.js");
 const { runWithAuth } = await import("../../../request-context.js");
 
 after(() => {
@@ -271,4 +271,59 @@ test("get_training_context lists only active injuries that carry a stored id, as
   assert.ok(!JSON.stringify(list).includes("private"));
   assert.deepEqual(activeInjuriesWithIds(undefined), []);
   assert.deepEqual(activeInjuriesWithIds("injuries"), []);
+});
+
+test("update_profile kit notes, exercises to avoid and zone model reach the bridge under the server's names", async () => {
+  const tool = capture(registerUpdateUserProfile as never);
+  for (const key of ["equipmentNotes", "avoidedExercises", "removeAvoidedExercises", "hrZoneModel"]) assert.ok(key in tool.schema, key);
+  respondWith = { ok: true, tool: "update_athlete", result: { type: "profile", updatedFields: ["equipmentNotes"], message: "Updated" } };
+  const response = await runWithAuth(claims, () => tool.handler({
+    equipmentNotes: "no cable machine",
+    avoidedExercises: [{ name: "Pallof Press", reason: "no anchor point" }, { name: "Burpee" }],
+    removeAvoidedExercises: ["Lunge"],
+    hrZoneModel: "karvonen_hrr",
+  }));
+  assert.notEqual(response.isError, true);
+  const request = capturedRequests.at(-1) as { tool: string; input: Record<string, unknown> };
+  assert.equal(request.tool, "update_athlete");
+  assert.deepEqual(request.input, {
+    type: "profile",
+    equipmentNotes: "no cable machine",
+    avoidedExercises: [{ name: "Pallof Press", reason: "no anchor point" }, { name: "Burpee" }],
+    removeAvoidedExercises: ["Lunge"],
+    hrZoneModel: "karvonen_hrr",
+  });
+});
+
+test("update_profile leaves the new fields out of the bridge call when not given, and an empty kit note clears", async () => {
+  const tool = capture(registerUpdateUserProfile as never);
+  respondWith = { ok: true, tool: "update_athlete", result: { type: "profile", updatedFields: ["sessionsPerWeek"], message: "Updated" } };
+  await runWithAuth(claims, () => tool.handler({ sessionsPerWeek: 4 }));
+  assert.deepEqual((capturedRequests.at(-1) as { input: Record<string, unknown> }).input, { type: "profile", sessionsPerWeek: 4 });
+  await runWithAuth(claims, () => tool.handler({ equipmentNotes: "" }));
+  assert.deepEqual((capturedRequests.at(-1) as { input: Record<string, unknown> }).input, { type: "profile", equipmentNotes: "" });
+});
+
+test("update_profile refuses an unknown zone model at the schema and never sends it", () => {
+  const tool = capture(registerUpdateUserProfile as never);
+  const model = tool.schema.hrZoneModel as { safeParse: (v: unknown) => { success: boolean } };
+  assert.ok(model.safeParse("friel_lthr").success);
+  assert.ok(model.safeParse("max_hr_pct").success);
+  assert.ok(!model.safeParse("polarised").success);
+});
+
+test("get_training_overview reads kit notes and exercises to avoid when present, and empty values when absent", () => {
+  assert.equal(equipmentNotesForOverview("  no cable machine "), "no cable machine");
+  assert.equal(equipmentNotesForOverview(undefined), null);
+  assert.equal(equipmentNotesForOverview("   "), null);
+  assert.deepEqual(
+    avoidedExercisesForOverview([
+      { name: "Pallof Press", reason: "no anchor point", addedAt: "2026-12-01", origin: "settings" },
+      { name: "Burpee" },
+      { name: "" },
+      null,
+    ]),
+    [{ name: "Pallof Press", reason: "no anchor point" }, { name: "Burpee" }],
+  );
+  assert.deepEqual(avoidedExercisesForOverview(undefined), []);
 });
