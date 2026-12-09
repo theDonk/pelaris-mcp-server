@@ -241,6 +241,8 @@ export function registerGetTrainingContext(
           // The athlete's usual exercise per movement (their own picks), read by the core. The coach
           // still varies them when it helps; change one with update_profile usualExercise.
           usualExercises: usualExercisesForOverview(truth),
+          // Heart-rate zones as the server resolved them (the same zones the coach and the calculator quote).
+          ...(truth?.hrZones ? { heartRateZones: truth.hrZones } : {}),
         };
 
         // Recent diary entries

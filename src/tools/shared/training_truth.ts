@@ -137,6 +137,13 @@ export interface TrainingTruth {
   programs: TruthProgram[];
   /** The athlete's usual exercise per movement family, from the core (absent from an older core). */
   usualExercises?: Array<{ family: string; familyLabel: string; exerciseName: string }>;
+  /** The athlete's resolved heart-rate zones, as the server computed them. Absent when none resolve. */
+  hrZones?: {
+    activeModel: string;
+    modelFallbackReason?: string;
+    zones: Array<{ zone: number; low: number; high: number; [key: string]: unknown }>;
+    basis: string;
+  };
   debrief?: TruthDebrief;
   debriefIsForWeek?: boolean;
   /** Only when asked for (`include_brief`): today's notes, in the app's words. Null when the coach has none. */
