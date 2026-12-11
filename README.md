@@ -53,7 +53,7 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `delete_session` | Delete a single planned session |
 | `delete_sessions` | Delete multiple planned sessions |
 | `record_injury` | Record an injury with body part, severity, and notes |
-| `update_profile` | Update equipment, availability, and preferences |
+| `update_profile` | Update equipment (and kit notes), exercises to avoid, availability, heart-rate zone model, and preferences |
 | `send_feedback` | Submit coaching quality feedback |
 | `record_benchmark` | Record a benchmark value with history tracking |
 | `daily_check_in` | Log daily readiness, soreness, and sleep quality; the reply carries your coach's notes for today when there are any |

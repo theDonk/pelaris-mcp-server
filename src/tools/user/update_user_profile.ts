@@ -26,6 +26,9 @@ const VALID_EQUIPMENT = [
 /** Allowed availability days. */
 const VALID_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 
+/** Heart-rate zone models the athlete can train by (the values the core stores). */
+const HR_ZONE_MODELS = ["friel_lthr", "karvonen_hrr", "max_hr_pct"] as const;
+
 /** Where the athlete is in their season. */
 const SEASON_PHASES = ["in_season", "off_season", "pre_season"] as const;
 
@@ -231,6 +234,32 @@ export function registerUpdateUserProfile(server: McpServer): void {
         usualExercise: usualExerciseField
           .optional()
           .describe("The athlete's usual exercise for one movement, e.g. their usual squat is the goblet squat. Save it only after they say yes to it being their usual. Their coach still mixes it up when it helps."),
+        equipmentNotes: z
+          .string()
+          .max(300)
+          .optional()
+          .describe("Details about the athlete's equipment that a list of items cannot say, such as dumbbell weight limits or no cable machine. Up to 300 characters; replaces the earlier note, and an empty string clears it."),
+        avoidedExercises: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(120).describe("The exercise name, e.g. 'Pallof Press'"),
+              reason: z.string().max(200).optional().describe("Why, in the athlete's words"),
+            }),
+          )
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Exercises the athlete cannot or will not do. The coach will not prescribe them and swap suggestions rank them last. Added to their list, never replacing it."),
+        removeAvoidedExercises: z
+          .array(z.string().min(1).max(120))
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Exercise names to take off the athlete's exercises-to-avoid list, for when they say they can do them again"),
+        hrZoneModel: z
+          .enum(HR_ZONE_MODELS)
+          .optional()
+          .describe("Which heart-rate zone model the athlete trains by: 'friel_lthr' (from lactate threshold heart rate), 'karvonen_hrr' (from max and resting heart rate) or 'max_hr_pct' (from max heart rate)."),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: true, title: "Update Profile" },
     },
@@ -260,7 +289,8 @@ export function registerUpdateUserProfile(server: McpServer): void {
         const { updatedFields } = buildDirectProfileUpdates(params);
 
         // Validate at least one field provided
-        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities || !!params.usualExercise;
+        const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities || !!params.usualExercise ||
+          params.equipmentNotes !== undefined || !!params.avoidedExercises || !!params.removeAvoidedExercises || !!params.hrZoneModel;
 
         if (!hasUpdates) {
           return {
@@ -268,7 +298,7 @@ export function registerUpdateUserProfile(server: McpServer): void {
               type: "text" as const,
               text: JSON.stringify({
                 status: "no_changes",
-                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities, usualExercise).",
+                message: "No changes specified. Provide at least one field to update (equipment, availableDays, sessionsPerWeek, preferredSessionDuration, preferredUnits, cardioTargetMode, experienceLevel, poolLength, environment, teamSport, activities, usualExercise, equipmentNotes, avoidedExercises, removeAvoidedExercises, hrZoneModel).",
               }, null, 2),
             }],
           };
@@ -292,6 +322,11 @@ export function registerUpdateUserProfile(server: McpServer): void {
         if (params.usualExercise !== undefined) {
           coreInput.usualExercise = { ...params.usualExercise, origin: "mcp_coach" };
         }
+
+        if (params.equipmentNotes !== undefined) coreInput.equipmentNotes = params.equipmentNotes;
+        if (params.avoidedExercises !== undefined) coreInput.avoidedExercises = params.avoidedExercises;
+        if (params.removeAvoidedExercises !== undefined) coreInput.removeAvoidedExercises = params.removeAvoidedExercises;
+        if (params.hrZoneModel !== undefined) coreInput.hrZoneModel = params.hrZoneModel;
 
         const bridged = await callCoreBridge("update_athlete", profileId, coreInput);
         if (!bridged.ok || bridged.result == null) {
