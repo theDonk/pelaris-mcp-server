@@ -252,3 +252,56 @@ test("buildModifyTrainingOperations maps rescheduleSessions to one reschedule_ma
 test("buildModifyTrainingOperations skips single-session changes when no sessionId is given", () => {
   assert.deepEqual(buildModifyTrainingOperations({ rescheduleDate: "2026-07-05" }), []);
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1.7.2 P1: splitSession -> modify_session type='split', and the reason
+// ─────────────────────────────────────────────────────────────────────────────
+
+test("buildModifyTrainingOperations maps splitSession onto ONE core split call", () => {
+  const operations = buildModifyTrainingOperations({
+    sessionId: "plan_ride",
+    splitSession: [
+      { date: "2026-12-26", share: 0.7 },
+      { date: "2026-12-27", share: 0.3, title: "Long ride, part 2" },
+    ],
+    reason: "Split over the weekend, as you asked.",
+  });
+  assert.equal(operations.length, 1);
+  assert.deepEqual(operations[0].input, {
+    type: "split",
+    sessionId: "plan_ride",
+    parts: [
+      { date: "2026-12-26", volumeMultiplier: 0.7 },
+      { date: "2026-12-27", volumeMultiplier: 0.3, title: "Long ride, part 2" },
+    ],
+    athleteReason: "Split over the weekend, as you asked.",
+  });
+});
+
+test("buildModifyTrainingOperations carries the reason on every change, by the core's name", () => {
+  const [scale, swap, move] = buildModifyTrainingOperations({
+    sessionId: "s1",
+    reduceVolume: 0.8,
+    swapExercise: { from: "Back Squat", to: "Goblet Squat" },
+    rescheduleDate: "2026-12-27",
+    reason: "A lighter day before the race.",
+  });
+  for (const operation of [scale, swap, move]) {
+    assert.equal(operation.input.athleteReason, "A lighter day before the race.");
+  }
+  const [batch] = buildModifyTrainingOperations({
+    rescheduleSessions: [
+      { sessionId: "a", newDate: "2026-12-27", reason: "Sunday suits better." },
+      { sessionId: "b", newDate: "2026-12-29" },
+    ],
+  });
+  assert.deepEqual(batch.input.moves, [
+    { sessionId: "a", newDate: "2026-12-27", athleteReason: "Sunday suits better." },
+    { sessionId: "b", newDate: "2026-12-29" },
+  ]);
+});
+
+test("no reason given means no athleteReason key is sent", () => {
+  const [move] = buildModifyTrainingOperations({ sessionId: "s1", rescheduleDate: "2026-12-27" });
+  assert.equal("athleteReason" in move.input, false);
+});
