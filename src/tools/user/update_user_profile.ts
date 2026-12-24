@@ -239,6 +239,20 @@ export function registerUpdateUserProfile(server: McpServer): void {
           .max(300)
           .optional()
           .describe("Details about the athlete's equipment that a list of items cannot say, such as dumbbell weight limits or no cable machine. Up to 300 characters; replaces the earlier note, and an empty string clears it."),
+        temporaryKit: z
+          .object({
+            note: z.string().max(300).optional().describe("The kit in the athlete's own words, e.g. 'full gym, bike trainer'. Kit only, never a place."),
+            equipment: z.array(z.string().max(40)).max(40).optional().describe("Equipment tags that kit means, e.g. barbell, rack, dumbbells, bench, cable_machine, bike. Tags Pelaris does not know are left out."),
+            from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("First day, YYYY-MM-DD. Leave out for today."),
+            until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Last day they have it, YYYY-MM-DD, inclusive."),
+            mode: z.enum(["add", "instead"]).optional().describe("'add' (default): on top of their usual kit. 'instead': it is all they have on those days."),
+          })
+          .optional()
+          .describe("Kit the athlete has for a while, with an end date ('a full gym until Sat 2 Jan'). It applies only to sessions dated inside those days and ends by itself; their usual kit is not changed. One window at a time: a new one replaces the old."),
+        clearTemporaryKit: z
+          .boolean()
+          .optional()
+          .describe("true to clear the temporary kit window early."),
         avoidedExercises: z
           .array(
             z.object({
@@ -290,7 +304,8 @@ export function registerUpdateUserProfile(server: McpServer): void {
 
         // Validate at least one field provided
         const hasUpdates = updatedFields.length > 0 || !!params.teamSport || !!params.activities || !!params.usualExercise ||
-          params.equipmentNotes !== undefined || !!params.avoidedExercises || !!params.removeAvoidedExercises || !!params.hrZoneModel;
+          params.equipmentNotes !== undefined || !!params.avoidedExercises || !!params.removeAvoidedExercises || !!params.hrZoneModel ||
+          !!params.temporaryKit || params.clearTemporaryKit === true;
 
         if (!hasUpdates) {
           return {
@@ -324,6 +339,8 @@ export function registerUpdateUserProfile(server: McpServer): void {
         }
 
         if (params.equipmentNotes !== undefined) coreInput.equipmentNotes = params.equipmentNotes;
+        if (params.temporaryKit !== undefined) coreInput.temporaryKit = params.temporaryKit;
+        if (params.clearTemporaryKit === true) coreInput.clearTemporaryKit = true;
         if (params.avoidedExercises !== undefined) coreInput.avoidedExercises = params.avoidedExercises;
         if (params.removeAvoidedExercises !== undefined) coreInput.removeAvoidedExercises = params.removeAvoidedExercises;
         if (params.hrZoneModel !== undefined) coreInput.hrZoneModel = params.hrZoneModel;

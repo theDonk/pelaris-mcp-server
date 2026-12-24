@@ -38,7 +38,7 @@ export function registerModifyTrainingSession(server: McpServer): void {
     "modify_training_session",
     {
       title: "Modify Training Session",
-      description: "Adjust a planned session: reduce volume, change intensity, swap exercises, or reschedule to a different date. To move several sessions at once (for example after the athlete changes their training days), pass rescheduleSessions and they all move in one call.",
+      description: "Adjust a planned session: reduce volume, change intensity, swap exercises, reschedule to a different date, or split it over 2 or 3 days. To move several sessions at once (for example after the athlete changes their training days), pass rescheduleSessions and they all move in one call. To spread one session over more than one day, pass splitSession: never reduce the volume and then copy the session. Pass reason so the athlete sees why on the session.",
       inputSchema: {
         sessionId: z
           .string()
@@ -79,12 +79,38 @@ export function registerModifyTrainingSession(server: McpServer): void {
                 .string()
                 .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD format")
                 .describe("Its new date in YYYY-MM-DD format"),
+              reason: z.string().min(1).max(200).optional().describe("One short sentence for the athlete on why this session moved"),
             }),
           )
           .min(1)
           .max(60)
           .optional()
           .describe("Move several planned sessions in one call, across any built weeks. The result lists which moved, which stayed and why, and which need the athlete to choose a day. Sessions the athlete moved by hand stay where they put them."),
+        splitSession: z
+          .array(
+            z.object({
+              date: z
+                .string()
+                .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD format")
+                .describe("This part's day in YYYY-MM-DD format, today or later, a different day for each part"),
+              share: z
+                .number()
+                .gt(0)
+                .max(1)
+                .describe("This part's share of the ORIGINAL session, above 0 and up to 1 (0.7 = 70% of it). The shares usually add up to 1."),
+              title: z.string().min(1).max(200).optional().describe("Optional name for this part"),
+            }),
+          )
+          .min(2)
+          .max(3)
+          .optional()
+          .describe("Split the planned session (sessionId) over 2 or 3 days in one call. The first part stays the session it was; each other part becomes a new planned session. The result lists every part with its day and minutes."),
+        reason: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("One short, plain sentence telling the athlete why this change was made. Shown on the session."),
       },
       // Not idempotent: reduceVolume and increaseIntensity scale the stored values, so a repeat compounds.
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false, title: "Modify Training Session" },
@@ -101,7 +127,9 @@ type ModifyParams = {
   increaseIntensity?: number;
   swapExercise?: { from: string; to: string; toExerciseId?: string };
   rescheduleDate?: string;
-  rescheduleSessions?: Array<{ sessionId: string; newDate: string }>;
+  rescheduleSessions?: Array<{ sessionId: string; newDate: string; reason?: string }>;
+  splitSession?: Array<{ date: string; share: number; title?: string }>;
+  reason?: string;
 };
 
 type ToolReply = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -134,10 +162,10 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
         }
 
         const singleChangeAsked = params.reduceVolume != null || params.increaseIntensity != null ||
-          params.swapExercise != null || params.rescheduleDate != null;
+          params.swapExercise != null || params.rescheduleDate != null || params.splitSession != null;
         if (singleChangeAsked && params.sessionId == null) {
           return {
-            content: [{ type: "text" as const, text: "Error: sessionId is required for reduceVolume, increaseIntensity, swapExercise and rescheduleDate" }],
+            content: [{ type: "text" as const, text: "Error: sessionId is required for reduceVolume, increaseIntensity, swapExercise, rescheduleDate and splitSession" }],
             isError: true,
           };
         }
@@ -149,10 +177,12 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
           increaseIntensity: params.increaseIntensity,
           swapExercise: params.swapExercise,
           rescheduleDate: params.rescheduleDate,
+          splitSession: params.splitSession,
+          reason: params.reason,
         });
         if (operations.length === 0) {
           return {
-            content: [{ type: "text" as const, text: "Error: At least one modification is required (reduceVolume, increaseIntensity, swapExercise, rescheduleDate, or rescheduleSessions)" }],
+            content: [{ type: "text" as const, text: "Error: At least one modification is required (reduceVolume, increaseIntensity, swapExercise, rescheduleDate, splitSession, or rescheduleSessions)" }],
             isError: true,
           };
         }
@@ -164,6 +194,7 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
         const updatedFields = new Set<string>();
         let title: unknown;
         let batch: Record<string, unknown> | undefined;
+        let split: Record<string, unknown> | undefined;
 
         for (const operation of operations) {
           const bridged = await callCoreBridge("modify_session", profileId, operation.input);
@@ -199,6 +230,9 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
               failed: result.failed ?? [],
             };
           }
+          if (result.type === "split") {
+            split = { parts: result.parts ?? [], addedSessionIds: result.addedSessionIds ?? [] };
+          }
         }
 
         const output = scrubDocument({
@@ -207,6 +241,7 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
           modifications,
           updatedFields: [...updatedFields],
           ...(batch ?? {}),
+          ...(split ?? {}),
           message: `Session modified successfully: ${modifications.join("; ")}`,
         });
 
