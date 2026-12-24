@@ -4,7 +4,8 @@
 //   npm run generate:intake -- <path to the intake definition JSON>
 //
 // The export is `{ definition: { id, version, steps: [{ id, blocks: [...] }] }, mappings }`.
-// Every non-legacy question block (one with a `key`) becomes plain data: key, step, target,
+// A question marked `appOnly` (one only the app can answer) is left out, so an assistant is
+// never offered it. Every other non-legacy question block (one with a `key`) becomes plain data: key, step, target,
 // type, selection, answer shape, option values, row fields with nested fields, and the
 // question's `meaning`. complete_intake builds its input from this data, so an intake
 // field is never written by hand in this repo.
@@ -50,13 +51,14 @@ function rowFieldOf(field) {
   });
 }
 
-/** The plain data description of every non-legacy question in the definition. */
+/** The plain data description of every question an assistant can answer: not legacy, not app only. */
 export function questionsOf(definition) {
   const questions = [];
   for (const step of definition.steps ?? []) {
     for (const block of step.blocks ?? []) {
       if (typeof block.key !== "string" || block.key.length === 0) continue; // a message, not a question
       if (block.legacy === true) continue;
+      if (block.appOnly === true) continue; // only the app can answer it
       const { options, legacyValues } = optionsOf(block.options);
       questions.push(
         compact({
