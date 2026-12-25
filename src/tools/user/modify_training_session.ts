@@ -15,6 +15,7 @@
  * logging, and scrubbing only.
  */
 
+import { withOpenInPelaris } from "../shared/entry_links.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { hasScope } from "../../auth.js";
@@ -254,7 +255,7 @@ async function runModifyTrainingSession(params: ModifyParams, tool: string): Pro
         });
 
         return {
-          content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
+          content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(output as Record<string, unknown>, claims, { sessionId: (output as Record<string, unknown>).sessionId, route: "train" }), null, 2) }],
         };
       } catch (error) {
         logToolCall({
