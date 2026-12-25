@@ -15,6 +15,7 @@
  * path).
  */
 
+import { withOpenInPelaris } from "../shared/entry_links.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { hasScope } from "../../auth.js";
@@ -244,7 +245,7 @@ export function registerLogWorkout(server: McpServer): void {
         });
 
         return {
-          content: [{ type: "text" as const, text: JSON.stringify(scrubDocument(result), null, 2) }],
+          content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(scrubDocument(result) as Record<string, unknown>, claims, { sessionId: result.sessionId }), null, 2) }],
         };
       } catch (error) {
         logToolCall({

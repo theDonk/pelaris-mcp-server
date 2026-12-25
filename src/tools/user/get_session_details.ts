@@ -16,7 +16,7 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 import { sessionSourcesFromLinkedEntries } from "../shared/session_sources.js";
 import { readBlockFormat } from "../shared/core_adapter.js";
-import { mintSignedEntryLink, type HandoffClaimsLike } from "../shared/entry_links.js";
+import { mintSignedEntryLink, type HandoffClaimsLike, withOpenInPelaris } from "../shared/entry_links.js";
 import { attachCard, cardToolMeta, type CardReply } from "../../cards/card_shell.js";
 import { currentHostProfile, type HostProfile } from "../../cards/host.js";
 import { SESSION_CARD, SESSION_CARD_START_ROUTE, buildSessionCardData } from "../../cards/session_card.js";
@@ -177,7 +177,7 @@ export function registerGetSessionDetails(server: McpServer, deps: SessionDetail
                 success: true,
               });
               return withSessionCard(
-                { content: [{ type: "text" as const, text: JSON.stringify(resolved, null, 2) }] },
+                { content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(resolved as Record<string, unknown>, claims, { sessionId: (resolved as Record<string, unknown>).sessionId }), null, 2) }] },
                 resolved,
                 claims,
               );
@@ -341,7 +341,7 @@ export function registerGetSessionDetails(server: McpServer, deps: SessionDetail
         });
 
         return withSessionCard(
-          { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] },
+          { content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(result as Record<string, unknown>, claims, { sessionId: (result as Record<string, unknown>).sessionId ?? (result as Record<string, unknown>).id }), null, 2) }] },
           result,
           claims,
         );
