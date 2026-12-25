@@ -33,6 +33,7 @@ import { scrubDocument } from "../../scrubber.js";
 import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge, type BridgeResult } from "../shared/bridge_client.js";
 import { mintSignedEntryLink, type HandoffRoute } from "../shared/entry_links.js";
+import { scanUsedMessage } from "../shared/quota_reply.js";
 
 export const SCAN_BODY_PHOTOS_TOOL = "scan_body_photos";
 
@@ -250,7 +251,7 @@ export function replyForOutcome(result: Record<string, unknown>): ScanReply {
     case "allowance_spent":
       return {
         status: "allowance_spent",
-        message: serverMessage ?? "Your scan allowance is used for now.",
+        message: scanUsedMessage(result.renews_at),
         renews_at: typeof result.renews_at === "string" ? result.renews_at : null,
       };
     case "photo_invalid":

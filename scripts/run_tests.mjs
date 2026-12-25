@@ -20,6 +20,7 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 export const TEST_FILES = [
   "dist/__tests__/protocol_log.test.js",
+  "dist/__tests__/readme_tool_list.test.js",
   "dist/__tests__/protocol_log_round2.test.js",
   "dist/__tests__/protocol_log_steps.test.js",
   "dist/connector/__tests__/redirect_policy.test.js",
@@ -39,6 +40,7 @@ export const TEST_FILES = [
   "dist/tools/shared/__tests__/session_sources.test.js",
   "dist/tools/shared/__tests__/stored_session.test.js",
   "dist/tools/user/__tests__/connector_truth.test.js",
+  "dist/tools/user/__tests__/connector_wording_true.test.js",
   "dist/tools/user/__tests__/get_coach_insight_brief.test.js",
   "dist/tools/user/__tests__/check_in_notes.test.js",
   "dist/tools/user/__tests__/last_build.test.js",

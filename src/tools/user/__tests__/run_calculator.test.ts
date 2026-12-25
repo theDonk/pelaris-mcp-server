@@ -9,6 +9,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { CALCULATOR_NOT_SAVED_MESSAGE } from "../../shared/quota_reply.js";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { McpTokenClaims } from "../../../auth.js";
@@ -118,8 +119,8 @@ test("registers with honest annotations and plain copy", () => {
   assert.equal(tool.annotations.destructiveHint, false);
   assert.equal(tool.annotations.openWorldHint, false);
   assert.equal(tool.description, RUN_CALCULATOR_DESCRIPTION);
-  assert.ok(tool.description.includes("free to run"));
-  assert.ok(tool.description.includes("Pelaris Ocean and Pelaris Horizon"));
+  assert.ok(tool.description.includes("open to every athlete"));
+  assert.ok(tool.description.includes("On plans that include saving"));
   assert.ok(!tool.description.includes("—"), "no em dashes");
 });
 
@@ -152,7 +153,7 @@ test("a saved result passes through unchanged", () => {
   assert.deepEqual(buildRunCalculatorReply(saved, "https://example.test/link"), saved);
 });
 
-test("a not-saved result keeps the server's message and gains a link", () => {
+test("a not-saved result says so in neutral words and gains a link", () => {
   const notSaved = {
     saved: false,
     calculatorResult: { summaryText: "Done" },
@@ -160,7 +161,7 @@ test("a not-saved result keeps the server's message and gains a link", () => {
   };
   const withLink = buildRunCalculatorReply(notSaved, "https://example.test/signed");
   assert.deepEqual(withLink.saveDenied, {
-    message: "Saving results is part of Pelaris Ocean and Horizon.",
+    message: CALCULATOR_NOT_SAVED_MESSAGE,
     link: "https://example.test/signed",
   });
   assert.deepEqual(withLink.calculatorResult, notSaved.calculatorResult);
@@ -186,7 +187,7 @@ test("the handler sends the profile from claims and links a not-saved result", a
   // These claims are read-only, so the server is asked for the answer without a save.
   assert.deepEqual(request.input, { calculatorId: "zone2_heart_rate_zones", inputs: { age: 40 }, saveAllowed: false });
   const parsed = JSON.parse(response.content[0].text) as { saveDenied: Record<string, unknown> };
-  assert.equal(parsed.saveDenied.message, "Saving is on paid plans.");
+  assert.equal(parsed.saveDenied.message, CALCULATOR_NOT_SAVED_MESSAGE);
   assert.ok(String(parsed.saveDenied.link).startsWith(plainEntryLink("calculators")));
 });
 
