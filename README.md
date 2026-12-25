@@ -28,7 +28,7 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `resolve_exercise_ids` | Resolve exercise names to canonical exercise IDs before planning or logging |
 | `get_exercise_history` | One exercise's logged history, or a starting weight for a lift not yet logged |
 | `scan_body_photos` | Body scan from photos added to the chat (adults only); photos are analysed and not stored, the scan is saved to the athlete's Pelaris history |
-| `run_calculator` | Run one of 20 sports science calculators, with sources; free to run, saved to benchmarks on Ocean and Horizon |
+| `run_calculator` | Run one of 20 sports science calculators, with sources; open to every athlete, and saved to benchmarks on plans that include saving |
 | `get_benchmarks` | View benchmark values, progress history, and trends |
 | `get_body_analysis` | View body composition data and measurement trends |
 | `search_training_resources` | Search curated training articles and resources |

@@ -41,7 +41,8 @@ const INJURY_ACTIONS = ["add", "update", "resolve"] as const;
 const INJURY_ID = /^inj_[0-9a-f]{10}$/;
 
 export const RECORD_INJURY_DESCRIPTION =
-  "Log an injury or pain point so your training plan adapts automatically. Returns a coaching note and an injuryId. " +
+  "Log an injury or pain point so your coach can plan around it. The weeks written from then on take it into account; " +
+  "sessions already written stay as they are until they are changed. Returns a coaching note and an injuryId. " +
   "Action 'update' with an injuryId changes an entry (for example a worse severity), and action 'resolve' marks it healed: " +
   "the entry is kept and stops shaping training.";
 
