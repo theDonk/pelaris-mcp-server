@@ -19,7 +19,7 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 
 ## Tools (33)
 
-### Read Tools (16)
+### Read Tools (14)
 | Tool | Description |
 |------|-------------|
 | `get_training_overview` | View your training context, active programs, and recent sessions |
@@ -27,8 +27,6 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `get_session_details` | View a specific session's exercises, sets, targets, and feedback |
 | `resolve_exercise_ids` | Resolve exercise names to canonical exercise IDs before planning or logging |
 | `get_exercise_history` | One exercise's logged history, or a starting weight for a lift not yet logged |
-| `scan_body_photos` | Body scan from photos added to the chat (adults only); photos are analysed and not stored, the scan is saved to the athlete's Pelaris history |
-| `run_calculator` | Run one of 20 sports science calculators, with sources; open to every athlete, and saved to benchmarks on plans that include saving |
 | `get_benchmarks` | View benchmark values, progress history, and trends |
 | `get_body_analysis` | View body composition data and measurement trends |
 | `search_training_resources` | Search curated training articles and resources |
@@ -39,7 +37,7 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `get_program_status` | Check the status and progress of your training programs (running, paused, replaced or removed) |
 | `list_goals` | List your training goals with completion status and linked benchmarks |
 
-### Write Tools (17)
+### Write Tools (19)
 | Tool | Description |
 |------|-------------|
 | `complete_intake` | Complete onboarding intake with the same questions as the Pelaris app, and persist your training profile |
@@ -59,6 +57,8 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `daily_check_in` | Log daily readiness, soreness, and sleep quality; the reply carries your coach's notes for today when there are any |
 | `manage_goals` | Create, update, or complete training goals |
 | `manage_program` | Set a program aside: removes one you have not started, and points you to Pause, Stop and Remove in the app for the rest |
+| `scan_body_photos` | Body scan from photos added to the chat (adults only); photos are analysed and not stored, the scan is saved to the athlete's Pelaris history |
+| `run_calculator` | Run one of 20 sports science calculators, with sources; open to every athlete, and saved to benchmarks on plans that include saving |
 
 ## Example prompts
 
@@ -97,6 +97,7 @@ Strength · Running · Swimming · Cycling · Triathlon · CrossFit · General F
 
 ## Development
 
+- The tool tables above are the one written list of tools. A test holds them to what the server registers. Directories that read this README (Glama, mcpservers.org) follow it by themselves; copy from it by hand for every other listing and for the website.
 - `npm run build`, then `npm test`. Every test file is listed in `scripts/run_tests.mjs`, and Firestore points at a dead loopback port unless an emulator is set, so a test never reaches a real project. CI runs both before each deploy.
 - Local runs use `scripts/run_local_gateway.sh`. It refuses to start unless Firestore, the OAuth function and the core bridge are all on loopback, the port is not an emulator port, and the secrets are the local test values.
 - End to end, locally: with the Pelaris local stack up (emulators, functions and web, sends off), `node tools/connector_e2e/run_connector_e2e.mjs --reseed --start-gateway --transcript <file>` starts this gateway under wayfinder's egress guard and drives it with a real MCP client as seeded people (newcomer, program holder, unstarted, started and two-program athletes), then checks the replies, the emulator's data and the gateway log. Local only: it refuses anything that is not loopback and mints test tokens with the runner's published dummy secret. The header of the script lists the people and the flags.

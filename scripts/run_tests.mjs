@@ -20,6 +20,7 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 export const TEST_FILES = [
   "dist/__tests__/protocol_log.test.js",
+  "dist/__tests__/readme_tool_list.test.js",
   "dist/__tests__/protocol_log_round2.test.js",
   "dist/__tests__/protocol_log_steps.test.js",
   "dist/connector/__tests__/redirect_policy.test.js",
