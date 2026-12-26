@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { inDayOrder, sessionNameOf } from "../stored_session.js";
+import { inDayOrder, rowingPaceOf, sessionNameOf } from "../stored_session.js";
 import { shapeActiveProgram } from "../../user/get_active_program.js";
 import { recentSessionOf } from "../../user/get_training_context.js";
 import { registerGetSessionDetails } from "../../user/get_session_details.js";
@@ -149,4 +149,40 @@ test("get_session_details: the person's own distance, the same as the core tool 
       await session.close();
     }
   }
+});
+
+/** Canonical SHA-256 of `test_fixtures/session_pace_cases.json` (equal to the core tool's test). */
+const SESSION_PACE_CASES_SHA256 = "1131c4997bfe518db2b09454196b7fa8773888853d7a8e93e6adf8dcf4874ca1";
+
+test("a rowing pace reads per 500 m, and a row's splits carry it", async () => {
+  const raw = readFileSync(new URL("../../../../test_fixtures/session_pace_cases.json", import.meta.url), "utf8");
+  const table = JSON.parse(raw) as {
+    cases: Array<{ name: string; sport: string; distance_meters: number; seconds: number; metric: { value: string; unit: string } }>;
+  };
+  assert.equal(createHash("sha256").update(JSON.stringify(table), "utf8").digest("hex"), SESSION_PACE_CASES_SHA256,
+    "the table changed: change the core's copy and both digests with it");
+  const rows = table.cases.filter((c) => c.sport === "row");
+  assert.ok(rows.length > 0);
+  for (const c of rows) assert.equal(rowingPaceOf(c.distance_meters, c.seconds), `${c.metric.value}${c.metric.unit}`, c.name);
+  assert.equal(rowingPaceOf(0, 60), null);
+  assert.equal(rowingPaceOf(500, undefined), null);
+
+  const paceOf = async (sessionType: string) => {
+    const session = await openToolSession((server) =>
+      registerGetSessionDetails(server, {
+        diary: async (_profileId, sessionId) => ({
+          id: sessionId, exists: true,
+          data: () => ({ title: "x", session_type: sessionType, status: "completed", imported_actuals: { splits: [{ distanceMeters: 5000, movingSeconds: 1320 }] } }),
+        }),
+        planRows: async () => [],
+      }));
+    try {
+      const reply = (await captureLogs(() => session.call("get_session_details", { sessionId: "d1" }))).value;
+      return JSON.parse(reply.text).importedActuals.splits[0].pace;
+    } finally {
+      await session.close();
+    }
+  };
+  assert.equal(await paceOf("row"), "2:12/500m");
+  assert.equal(await paceOf("run"), null, "any other sport keeps its stored pace, or none");
 });

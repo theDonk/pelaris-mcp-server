@@ -8,7 +8,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getActiveQueueDocuments, profileSubcollection } from "../../firestore-client.js";
-import { sessionNameOf, timeOfDayOf } from "../shared/stored_session.js";
+import { rowingPaceOf, sessionNameOf, timeOfDayOf } from "../shared/stored_session.js";
 import { scrubDocument } from "../../scrubber.js";
 import { hasScope } from "../../auth.js";
 import { getRequestAuth } from "../../request-context.js";
@@ -307,7 +307,9 @@ export function registerGetSessionDetails(server: McpServer, deps: SessionDetail
                   elapsedSeconds: sp.elapsedSeconds ?? null,
                   movingSeconds: sp.movingSeconds ?? null,
                   // Pre-formatted for readability; raw numerics above for computation.
-                  pace: sp.pace ?? null,
+                  // A row stores no pace, so it is worked out here, per 500 m.
+                  pace: sp.pace ??
+                    (d.session_type === "row" ? rowingPaceOf(sp.distanceMeters, sp.movingSeconds ?? sp.elapsedSeconds) : null),
                   time: sp.time ?? null,
                   heartRate: sp.heartRate ?? sp.avgHr ?? null,
                   cadence: sp.cadence ?? null,
