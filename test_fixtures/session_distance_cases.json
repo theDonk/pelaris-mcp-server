@@ -1,0 +1,79 @@
+{
+  "about": "get_session_details, distanceMeters: the distance the person gave for a whole workout they added or logged themselves, in metres as stored. Null when none is stored as a number. A synced activity keeps its own distance in importedActuals. The same table is held by the server and the connector, and each test pins its digest.",
+  "cases": [
+    {
+      "name": "a ride they added",
+      "row": {
+        "status": "completed",
+        "session_type": "ride",
+        "duration_minutes": 62,
+        "distance_meters": 27900,
+        "blocks": []
+      },
+      "distanceMeters": 27900,
+      "durationMinutes": 62
+    },
+    {
+      "name": "a ride added over a planned longer one: theirs, not the plan's",
+      "row": {
+        "status": "completed",
+        "session_type": "ride",
+        "duration_minutes": 62,
+        "distance_meters": 27900,
+        "blocks": [
+          {
+            "type": "single",
+            "exercises": [
+              {
+                "exercise_name": "Ride",
+                "sets": [
+                  {
+                    "type": "cardio",
+                    "target_distance_meters": 40000
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "distanceMeters": 27900,
+      "durationMinutes": 62
+    },
+    {
+      "name": "no distance given",
+      "row": {
+        "status": "completed",
+        "session_type": "strength",
+        "duration_minutes": 45,
+        "blocks": []
+      },
+      "distanceMeters": null,
+      "durationMinutes": 45
+    },
+    {
+      "name": "a value that is not a number is left out",
+      "row": {
+        "status": "completed",
+        "session_type": "run",
+        "distance_meters": "5 km",
+        "blocks": []
+      },
+      "distanceMeters": null,
+      "durationMinutes": null
+    },
+    {
+      "name": "a synced activity's distance stays with the activity",
+      "row": {
+        "status": "completed",
+        "session_type": "run",
+        "imported_actuals": {
+          "distanceMeters": 10000
+        },
+        "blocks": []
+      },
+      "distanceMeters": null,
+      "durationMinutes": null
+    }
+  ]
+}

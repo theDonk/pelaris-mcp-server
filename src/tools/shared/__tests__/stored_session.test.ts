@@ -4,6 +4,8 @@
  * Firestore. Synthetic data only.
  */
 import { test } from "node:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { inDayOrder, sessionNameOf } from "../stored_session.js";
 import { shapeActiveProgram } from "../../user/get_active_program.js";
@@ -119,5 +121,32 @@ test("get_session_details: a failed plan read never fails the session", async ()
     assert.equal(JSON.parse(reply.text).timeOfDay, null);
   } finally {
     await session.close();
+  }
+});
+
+/** Canonical SHA-256 of `test_fixtures/session_distance_cases.json` (equal to the core tool's test). */
+const SESSION_DISTANCE_CASES_SHA256 = "cb2be9d542fab0eff474fc06a76fedc6bf55a89a0fcdd6e58b0de8d9743c1036";
+
+test("get_session_details: the person's own distance, the same as the core tool returns", async () => {
+  const raw = readFileSync(new URL("../../../../test_fixtures/session_distance_cases.json", import.meta.url), "utf8");
+  const table = JSON.parse(raw) as {
+    cases: Array<{ name: string; row: Record<string, unknown>; distanceMeters: number | null; durationMinutes: number | null }>;
+  };
+  assert.equal(createHash("sha256").update(JSON.stringify(table), "utf8").digest("hex"), SESSION_DISTANCE_CASES_SHA256,
+    "the table changed: change the core tool's copy and both digests with it");
+  for (const c of table.cases) {
+    const session = await openToolSession((server) =>
+      registerGetSessionDetails(server, {
+        diary: async (_profileId, sessionId) => ({ id: sessionId, exists: true, data: () => c.row }),
+        planRows: async () => [],
+      }));
+    try {
+      const reply = (await captureLogs(() => session.call("get_session_details", { sessionId: "d1" }))).value;
+      const body = JSON.parse(reply.text);
+      assert.equal(body.distanceMeters, c.distanceMeters, c.name);
+      assert.equal(body.durationMinutes, c.durationMinutes, c.name);
+    } finally {
+      await session.close();
+    }
   }
 });
