@@ -1,4 +1,4 @@
-FROM node:22-slim AS builder
+FROM node:24.24.0-slim AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ ARG CACHEBUST=1
 COPY src ./src
 RUN npm run build
 
-FROM node:22-slim
+FROM node:24.24.0-slim
 WORKDIR /app
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
