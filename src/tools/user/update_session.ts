@@ -15,6 +15,7 @@
  * rate-limit, logging, and scrubbing only.
  */
 
+import { withOpenInPelaris } from "../shared/entry_links.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { hasScope } from "../../auth.js";
@@ -216,7 +217,7 @@ export function registerUpdateSession(server: McpServer): void {
             message: "Session skipped. It stays in the plan, marked as skipped.",
           });
           return {
-            content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
+            content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(output as Record<string, unknown>, claims, { sessionId: (output as Record<string, unknown>).sessionId, route: "train" }), null, 2) }],
           };
         }
 
@@ -279,7 +280,7 @@ export function registerUpdateSession(server: McpServer): void {
             message: `Session updated: ${providedFields.join(", ")}`,
           });
           return {
-            content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
+            content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(output as Record<string, unknown>, claims, { sessionId: (output as Record<string, unknown>).sessionId, route: "train" }), null, 2) }],
           };
         }
 
@@ -314,7 +315,7 @@ export function registerUpdateSession(server: McpServer): void {
           message: `Session updated: ${updatedFields.join(", ")}`,
         });
         return {
-          content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
+          content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(output as Record<string, unknown>, claims, { sessionId: (output as Record<string, unknown>).sessionId, route: "train" }), null, 2) }],
         };
       } catch (error) {
         logToolCall({

@@ -154,11 +154,15 @@ export interface ModifyTrainingSessionParams {
   /** Needed for every single-session change; not used by rescheduleSessions. */
   sessionId?: string;
   /** Move several planned sessions in one call (core type 'reschedule_many'). */
-  rescheduleSessions?: Array<{ sessionId: string; newDate: string }>;
+  rescheduleSessions?: Array<{ sessionId: string; newDate: string; reason?: string }>;
   reduceVolume?: number;
   increaseIntensity?: number;
   swapExercise?: { from: string; to: string; toExerciseId?: string };
   rescheduleDate?: string;
+  /** Split one planned session over 2 or 3 days (core type 'split'). */
+  splitSession?: Array<{ date: string; share: number; title?: string }>;
+  /** One sentence for the athlete on why (core `athleteReason`), shown on the session. */
+  reason?: string;
 }
 
 export interface ModifySessionOperation {
@@ -188,13 +192,33 @@ export function buildModifyTrainingOperations(
         moves: params.rescheduleSessions.map((move) => ({
           sessionId: move.sessionId,
           newDate: move.newDate,
+          ...(move.reason != null ? { athleteReason: move.reason } : {}),
         })),
       },
     });
   }
   if (params.sessionId == null) return operations;
+  // The reason rides on every single-session change of this call.
+  const reason = params.reason != null ? { athleteReason: params.reason } : {};
+  if (params.splitSession && params.splitSession.length > 0) {
+    // One core call: every part is worked out from the original session, so
+    // a split is never a scale followed by a copy (which would halve twice).
+    operations.push({
+      action: "splitting session",
+      input: {
+        type: "split",
+        sessionId: params.sessionId,
+        parts: params.splitSession.map((part) => ({
+          date: part.date,
+          volumeMultiplier: part.share,
+          ...(part.title != null ? { title: part.title } : {}),
+        })),
+        ...reason,
+      },
+    });
+  }
   if (params.reduceVolume != null || params.increaseIntensity != null) {
-    const input: Record<string, unknown> = { type: "scale", sessionId: params.sessionId };
+    const input: Record<string, unknown> = { type: "scale", sessionId: params.sessionId, ...reason };
     if (params.reduceVolume != null) input.volumeMultiplier = params.reduceVolume;
     if (params.increaseIntensity != null) input.intensityMultiplier = params.increaseIntensity;
     operations.push({ action: "scaling session", input });
@@ -205,6 +229,7 @@ export function buildModifyTrainingOperations(
       sessionId: params.sessionId,
       fromExercise: params.swapExercise.from,
       toExercise: params.swapExercise.to,
+      ...reason,
     };
     if (params.swapExercise.toExerciseId != null) {
       input.toExerciseId = params.swapExercise.toExerciseId;
@@ -217,7 +242,7 @@ export function buildModifyTrainingOperations(
   if (params.rescheduleDate != null) {
     operations.push({
       action: "rescheduling session",
-      input: { type: "reschedule", sessionId: params.sessionId, newDate: params.rescheduleDate },
+      input: { type: "reschedule", sessionId: params.sessionId, newDate: params.rescheduleDate, ...reason },
     });
   }
   return operations;

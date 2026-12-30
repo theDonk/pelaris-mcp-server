@@ -2,7 +2,7 @@
  * MCP Tool: manage_goals
  * Scope: training:write
  *
- * Write operations for user goals: create, update, and complete.
+ * Write operations for user goals: create, update, complete, and reopen.
  *
  * The "list" action is DEPRECATED — use the dedicated read-only `list_goals`
  * tool instead. It is retained here only as a delegating alias (see below): the
@@ -20,7 +20,7 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 import { listGoalsResult } from "./list_goals.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 
-const VALID_ACTIONS = ["create", "update", "complete", "list"] as const;
+const VALID_ACTIONS = ["create", "update", "complete", "reopen", "list"] as const;
 const VALID_SOURCES = ["intake", "coach", "manual"] as const;
 const VALID_DIRECTIONS = ["decrease", "increase", "maintain"] as const;
 
@@ -29,7 +29,7 @@ export function registerManageGoals(server: McpServer): void {
     "manage_goals",
     {
       title: "Manage Goals",
-      description: "Create, update, or complete your training goals: race events, body-composition targets, and performance milestones.",
+      description: "Create, update, complete, or reopen your training goals: race events, body-composition targets, and performance milestones. Reopen brings back a goal that was marked complete by mistake.",
       inputSchema: {
         // Advertised as a string (write actions only) rather than an enum that
         // includes "list": exposing a read action alongside writes on one tool is
@@ -38,7 +38,7 @@ export function registerManageGoals(server: McpServer): void {
         // server, no tools/list_changed) — see the runtime allowlist below.
         action: z
           .string()
-          .describe("The write action to perform: 'create', 'update', or 'complete'."),
+          .describe("The write action to perform: 'create', 'update', 'complete', or 'reopen'."),
         // Create fields
         name: z
           .string()
@@ -99,7 +99,7 @@ export function registerManageGoals(server: McpServer): void {
           .string()
           .max(200)
           .optional()
-          .describe("Goal ID (required for update and complete actions)"),
+          .describe("Goal ID (required for update, complete, and reopen actions)"),
         actualValue: z
           .number()
           .optional()
@@ -132,7 +132,7 @@ export function registerManageGoals(server: McpServer): void {
         // read alias, everything outside the set is rejected.
         if (!(VALID_ACTIONS as readonly string[]).includes(params.action)) {
           return {
-            content: [{ type: "text" as const, text: `Error: unknown action '${params.action}'. Use create, update, or complete.` }],
+            content: [{ type: "text" as const, text: `Error: unknown action '${params.action}'. Use create, update, complete, or reopen.` }],
             isError: true,
           };
         }
@@ -324,6 +324,37 @@ export function registerManageGoals(server: McpServer): void {
             actualValue: params.actualValue ?? null,
             reflectionNotes: params.reflectionNotes ?? null,
             message: typeof completed.data.message === "string" ? completed.data.message : `Goal ${params.goalId} completed`,
+          });
+
+          logToolCall({
+            requestId,
+            tool: "manage_goals",
+            userPseudonym: claims.sub,
+            latencyMs: Date.now() - start,
+            success: true,
+          });
+
+          return {
+            content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+          };
+        }
+
+        // ── REOPEN ────────────────────────────────────────────────
+        if (params.action === "reopen") {
+          if (!params.goalId) {
+            return {
+              content: [{ type: "text" as const, text: "Error: 'goalId' is required for reopen action" }],
+              isError: true,
+            };
+          }
+
+          const reopened = await bridgeGoal({ action: "reopen", goalId: params.goalId });
+          if (reopened.fail) return reopened.fail;
+
+          const result = scrubDocument({
+            goalId: params.goalId,
+            action: "reopened",
+            message: typeof reopened.data.message === "string" ? reopened.data.message : `Goal ${params.goalId} reopened`,
           });
 
           logToolCall({

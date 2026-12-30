@@ -44,7 +44,23 @@ process.env.CF_BASE_URL = `http://127.0.0.1:${(bridgeStub.address() as AddressIn
 
 const { registerAddInjury, RECORD_INJURY_DESCRIPTION } = await import("../add_injury.js");
 const { registerUpdateUserProfile, teamSportField, usualExerciseField } = await import("../update_user_profile.js");
-const { activeInjuriesWithIds, equipmentNotesForOverview, avoidedExercisesForOverview } = await import("../get_training_context.js");
+const { activeInjuriesWithIds, equipmentNotesForOverview, avoidedExercisesForOverview, temporaryKitForOverview } = await import("../get_training_context.js");
+
+test("temporaryKitForOverview shows a live window with its days and drops a past or broken one", () => {
+  const now = new Date("2026-12-25T02:00:00Z");
+  const stored = { note: " full gym ", equipment: ["barbell", 3], from: "2026-12-23", until: "2027-01-02", mode: "instead" };
+  const out = temporaryKitForOverview(stored, now);
+  assert.equal(out?.note, "full gym");
+  assert.deepEqual(out?.equipment, ["barbell"]);
+  assert.equal(out?.from, "2026-12-23");
+  assert.equal(out?.until, "2027-01-02");
+  assert.equal(out?.mode, "instead");
+  assert.equal(temporaryKitForOverview({ ...stored, until: "2026-12-24" }, now)?.until, "2026-12-24");
+  assert.equal(temporaryKitForOverview({ ...stored, from: "2026-12-01", until: "2026-12-20" }, now), null);
+  assert.equal(temporaryKitForOverview({ from: "2026-12-23", until: "2027-01-02" }, now), null);
+  assert.equal(temporaryKitForOverview({ ...stored, until: "soon" }, now), null);
+  assert.equal(temporaryKitForOverview(undefined, now), null);
+});
 const { runWithAuth } = await import("../../../request-context.js");
 
 after(() => {

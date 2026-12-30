@@ -28,7 +28,7 @@ import {
   type TruthDebrief,
   type TruthReader,
 } from "../shared/training_truth.js";
-import { mintSignedEntryLink, type HandoffClaimsLike } from "../shared/entry_links.js";
+import { debriefDestination, mintSignedEntryLink, type HandoffClaimsLike, withOpenInPelaris } from "../shared/entry_links.js";
 import { attachCard, cardToolMeta, type CardReply } from "../../cards/card_shell.js";
 import { currentHostProfile, type HostProfile } from "../../cards/host.js";
 import { DEBRIEF_CARD, DEBRIEF_CARD_OPEN_ROUTE, buildDebriefCardData } from "../../cards/debrief_card.js";
@@ -169,7 +169,7 @@ export function registerGetWeeklyDebrief(
         });
 
         return withDebriefCard(
-          { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] },
+          { content: [{ type: "text" as const, text: JSON.stringify(await withOpenInPelaris(result as Record<string, unknown>, claims, { route: "train", to: debriefDestination((result as Record<string, unknown>).weekStarting) }), null, 2) }] },
           result,
           claims,
         );

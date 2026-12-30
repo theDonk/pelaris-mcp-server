@@ -157,6 +157,26 @@ test("goal create, update and complete write through the core bridge", async () 
   }
 });
 
+test("a completed goal is reopened through the same bridge, and needs its id", async () => {
+  const session = await openToolSession(registerManageGoals);
+  try {
+    captured.length = 0;
+    const noId = await session.call("manage_goals", { action: "reopen" });
+    assert.equal(noId.isError, true);
+    assert.equal(captured.length, 0);
+    const reopened = await session.call("manage_goals", { action: "reopen", goalId: "g1" });
+    assert.equal(reopened.isError, false);
+    assert.equal(captured.length, 1);
+    const sent = JSON.stringify(captured[0]);
+    assert.match(sent, /update_athlete/);
+    assert.match(sent, /"type":"goal"/);
+    assert.match(sent, /"action":"reopen"/);
+    assert.match(sent, /"goalId":"g1"/);
+  } finally {
+    await session.close();
+  }
+});
+
 test("a goal rename sends the description every reader shows, and sport is forwarded", async () => {
   const session = await openToolSession(registerManageGoals);
   try {

@@ -265,3 +265,23 @@ test(
     );
   },
 );
+
+test("a question only the app can answer is never offered to an assistant", async () => {
+  const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+  const generator = (await import(pathToFileURL(`${repoRoot}scripts/generate_intake_schema.mjs`).href)) as {
+    questionsOf: (definition: unknown) => Array<{ key: string }>;
+  };
+  const questions = generator.questionsOf({
+    steps: [
+      {
+        id: "sample_step",
+        blocks: [
+          { type: "number_card", key: "asked_everywhere", label: "Asked everywhere", target: "answers" },
+          { type: "text_list", key: "asked_in_the_app", label: "Asked in the app", target: "answers", appOnly: true },
+          { type: "number_card", key: "retired", label: "Retired", target: "answers", legacy: true },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(questions.map((q) => q.key), ["asked_everywhere"]);
+});

@@ -16,6 +16,7 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 import { scrubDocument } from "../../scrubber.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 import { mintSignedEntryLink } from "../shared/entry_links.js";
+import { neutralProgramResult } from "../shared/quota_reply.js";
 
 export const GENERATE_PROGRAM_DESCRIPTION =
   "Starts a background build of a personalized training program in Pelaris from the athlete's saved profile. " +
@@ -72,7 +73,7 @@ export function describeGenerateProgramResult(result: Record<string, unknown>): 
         : "Pelaris needs a few more details before it can build your program.";
     }
     case "quota_exceeded":
-      return serverMessage ?? "Your Pelaris plan has reached its program limit.";
+      return String(neutralProgramResult(result).message);
     default:
       return serverMessage ?? "Your program was not started.";
   }
@@ -153,7 +154,7 @@ export function registerGenerateProgram(server: McpServer, deps: GenerateProgram
           return errorResult(GENERATE_PROGRAM_ERRORS.tryAgain);
         }
 
-        const res = bridged.result as Record<string, unknown>;
+        const res = neutralProgramResult(bridged.result as Record<string, unknown>);
         const withLink = res.status === "queued" || res.status === "already_running";
         const link = withLink ? await mintSignedEntryLink("train", claims) : undefined;
         const scrubbed = scrubDocument(link ? { ...res, link } : res);

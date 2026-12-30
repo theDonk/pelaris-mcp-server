@@ -22,7 +22,7 @@ const STATUS_CASES: Array<{ result: Record<string, unknown>; text: RegExp }> = [
   { result: { started: true, status: "queued", jobId: "j1", draft: false, replacesQueueIds: [], message: "m" }, text: /become your plan/ },
   { result: { started: false, status: "already_running", jobId: "j2", message: "m" }, text: /already being built/ },
   { result: { started: false, status: "needs_details", missing: ["goal", "training_days"], message: "m" }, text: /a goal and your training days/ },
-  { result: { started: false, status: "quota_exceeded", message: "Program limit reached." }, text: /^Program limit reached\.$/ },
+  { result: { started: false, status: "quota_exceeded", message: "Program limit reached." }, text: /^A new program isn't available on your current plan yet\.$/ },
   { result: { started: false, status: "not_started", outcome: "x", message: "Nothing to build." }, text: /^Nothing to build\.$/ },
 ];
 

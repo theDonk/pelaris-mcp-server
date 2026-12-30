@@ -5,7 +5,7 @@
  * Read-only listing of the user's training goals. Split out of manage_goals
  * (connector-cert polish, DESIGN.md Item 3) so the read surface is no longer
  * gated behind a destructiveHint:true write tool. The write actions
- * (create/update/complete) stay on manage_goals.
+ * (create/update/complete/reopen) stay on manage_goals.
  *
  * Scope: accepts training:read OR training:write. A write-scoped client could
  * already list under manage_goals{action:"list"}, so accepting either scope

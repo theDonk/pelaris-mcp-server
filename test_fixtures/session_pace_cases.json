@@ -1,0 +1,89 @@
+{
+  "note": "What a pace reads as, by sport. Storage stays metres and seconds; this is display only. Rowing is per 500 m in either unit system. The app, the server and the connector hold the same copy. A space before the unit is each surface's own.",
+  "cases": [
+    {
+      "name": "run, 5 km in 26:00",
+      "sport": "run",
+      "distance_meters": 5000,
+      "seconds": 1560,
+      "metric": {
+        "value": "5:12",
+        "unit": "/km"
+      },
+      "imperial": {
+        "value": "8:22",
+        "unit": "/mi"
+      }
+    },
+    {
+      "name": "swim, 1500 m in 26:15",
+      "sport": "swim",
+      "distance_meters": 1500,
+      "seconds": 1575,
+      "metric": {
+        "value": "1:45",
+        "unit": "/100m"
+      },
+      "imperial": {
+        "value": "1:36",
+        "unit": "/100yd"
+      }
+    },
+    {
+      "name": "row, 5 km in 22:00",
+      "sport": "row",
+      "distance_meters": 5000,
+      "seconds": 1320,
+      "metric": {
+        "value": "2:12",
+        "unit": "/500m"
+      },
+      "imperial": {
+        "value": "2:12",
+        "unit": "/500m"
+      }
+    },
+    {
+      "name": "row, 500 m in 1:50",
+      "sport": "row",
+      "distance_meters": 500,
+      "seconds": 110,
+      "metric": {
+        "value": "1:50",
+        "unit": "/500m"
+      },
+      "imperial": {
+        "value": "1:50",
+        "unit": "/500m"
+      }
+    },
+    {
+      "name": "row, 2 km in 7:59, rounded to the second",
+      "sport": "row",
+      "distance_meters": 2000,
+      "seconds": 479,
+      "metric": {
+        "value": "2:00",
+        "unit": "/500m"
+      },
+      "imperial": {
+        "value": "2:00",
+        "unit": "/500m"
+      }
+    },
+    {
+      "name": "row, 14 km in 1:09:00",
+      "sport": "row",
+      "distance_meters": 14000,
+      "seconds": 4140,
+      "metric": {
+        "value": "2:28",
+        "unit": "/500m"
+      },
+      "imperial": {
+        "value": "2:28",
+        "unit": "/500m"
+      }
+    }
+  ]
+}

@@ -23,8 +23,8 @@ import { callCoreBridge } from "../shared/bridge_client.js";
 /**
  * B2a C6 (f), panel P3 m8: closed, structural hints for the assistant.
  * `next_step` names the tool that moves the person forward; the server
- * instructions tell the model to offer the plan in the conversation while it
- * is `complete_intake` or `generate_program`. The model chooses the words.
+ * instructions tell the model to offer the intake in the conversation while it
+ * is `complete_intake`. The model chooses the words.
  */
 export type OnboardingNextStep = "complete_intake" | "generate_program" | "train_today";
 

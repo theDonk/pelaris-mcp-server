@@ -57,6 +57,29 @@ export function equipmentNotesForOverview(raw: unknown): string | null {
   return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
 }
 
+/**
+ * Kit the athlete has for a while, as stored: `{ note, equipment, from, until, mode }`, or null. A
+ * window whose last day is more than a day behind UTC today is left out (past in every timezone).
+ * The dates travel with it: it applies only to sessions dated inside them.
+ */
+export function temporaryKitForOverview(raw: unknown, now: Date = new Date()): {
+  note: string; equipment: string[]; from: string; until: string; mode: "add" | "instead"; appliesTo: string;
+} | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (typeof r.from !== "string" || typeof r.until !== "string" || !day.test(r.from) || !day.test(r.until) || r.until < r.from) return null;
+  const cutoff = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
+  if (r.until < cutoff) return null;
+  const note = typeof r.note === "string" ? r.note.trim() : "";
+  const equipment = Array.isArray(r.equipment) ? r.equipment.filter((e): e is string => typeof e === "string") : [];
+  if (note.length === 0 && equipment.length === 0) return null;
+  return {
+    note, equipment, from: r.from, until: r.until, mode: r.mode === "instead" ? "instead" : "add",
+    appliesTo: "Only sessions dated from 'from' to 'until', inclusive. Outside those days the athlete is on their usual kit.",
+  };
+}
+
 /** The exercises the athlete cannot or will not do, as name and optional reason (empty when none). */
 export function avoidedExercisesForOverview(raw: unknown): Array<{ name: string; reason?: string }> {
   if (!Array.isArray(raw)) return [];
@@ -232,6 +255,7 @@ export function registerGetTrainingContext(
           cardioTargetMode,
           // Kit details and exercises to avoid, as the athlete set them. Change them with update_profile.
           equipmentNotes: equipmentNotesForOverview(profileData.training_context?.equipment_notes),
+          temporaryKit: temporaryKitForOverview(profileData.training_context?.temporary_kit),
           avoidedExercises: avoidedExercisesForOverview(profileData.training_context?.avoided_exercises),
           ...(typeof profileData.preferences?.hr_zone_model === "string" ? { hrZoneModel: profileData.preferences.hr_zone_model } : {}),
           hasInjuries: !!profileData.training_context?.injury_history || activeInjuries.length > 0,

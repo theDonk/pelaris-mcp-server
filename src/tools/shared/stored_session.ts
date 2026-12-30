@@ -48,6 +48,16 @@ export function timeOfDayOf(value: unknown): TimeOfDay | undefined {
   return value === "morning" || value === "afternoon" || value === "evening" ? value : undefined;
 }
 
+/**
+ * A rowing pace as rowers read it, "2:12/500m", from stored metres and seconds. Null when
+ * either is missing. The same in both unit systems, as in the app.
+ */
+export function rowingPaceOf(metres: unknown, seconds: unknown): string | null {
+  if (typeof metres !== "number" || typeof seconds !== "number" || !(metres > 0) || !(seconds > 0)) return null;
+  const per500 = Math.round(seconds / (metres / 500));
+  return `${Math.floor(per500 / 60)}:${String(per500 % 60).padStart(2, "0")}/500m`;
+}
+
 /** A session with no day part sits after a morning one. */
 const DAY_PART_RANK: Record<TimeOfDay, number> = { morning: 0, afternoon: 2, evening: 3 };
 

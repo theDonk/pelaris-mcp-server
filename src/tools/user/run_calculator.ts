@@ -7,9 +7,9 @@
  * maths, the catalogue and the save rule all live on the Pelaris server. This
  * file holds the calculator ids (for the input enum) and nothing else about them.
  *
- * Running and reading a result is free for every athlete. On Pelaris Ocean and
- * Pelaris Horizon the server also saves the result to the athlete's benchmarks;
- * otherwise it answers `saved: false` with a `saveDenied.message`, and this tool
+ * Running and reading a result is open to every athlete. On plans that include
+ * saving, the server also saves it to the athlete's benchmarks; otherwise it answers
+ * `saved: false` with a `saveDenied`, and this tool says so in neutral words and
  * adds a link into Pelaris's calculators.
  */
 
@@ -22,6 +22,7 @@ import { logToolCall, generateRequestId } from "../../logger.js";
 import { callCoreBridge } from "../shared/bridge_client.js";
 import { bridgeFailureResponse, unwrapBridgeResult } from "../shared/core_adapter.js";
 import { mintSignedEntryLink, plainEntryLink, type HandoffRoute } from "../shared/entry_links.js";
+import { CALCULATOR_NOT_SAVED_MESSAGE, withoutSellingFields } from "../shared/quota_reply.js";
 
 /** The calculator ids, in the server catalogue's order. Ids only: the server owns everything else. */
 export const CALCULATOR_IDS = [
@@ -56,11 +57,11 @@ export const RUN_CALCULATOR_DESCRIPTION =
   "Run one of Pelaris's 20 sports science calculators (1RM and RIR, race predictor, VO2max, " +
   "heart rate zones, sweat rate and fuelling, deload readiness, body fat and more), each " +
   "with its published source. Use it for training numbers questions: Pelaris does the maths. " +
-  "It is free to run for every athlete. Inputs take the athlete's real values; any input " +
+  "Running a calculator and reading the result is open to every athlete. Inputs take the athlete's real values; any input " +
   "left out uses the calculator's built-in starting value, and the result's inputs show " +
-  "exactly what was used. On Pelaris Ocean and Pelaris Horizon the result is also saved to " +
-  "the athlete's Pelaris benchmarks. When saved is false, the result also carries a short " +
-  "message and a link about saving.";
+  "exactly what was used. On plans that include saving, the result is also saved to " +
+  "the athlete's Pelaris benchmarks. When it was not saved because of the plan, the result " +
+  "carries a short message and a link to the calculators in Pelaris.";
 
 export const runCalculatorIdField = z
   .enum(CALCULATOR_IDS)
@@ -97,7 +98,7 @@ export function isSaveDenied(result: unknown): boolean {
 
 /**
  * The reply: the server's result, plus a link into Pelaris when the save was not
- * part of the athlete's plan. The server's `saveDenied.message` stays the words to say.
+ * part of the athlete's plan. The words are the gateway's own: no other plan, no pricing link.
  */
 export function buildRunCalculatorReply(result: unknown, link?: string): Record<string, unknown> {
   const base = (result && typeof result === "object" ? result : { result }) as Record<string, unknown>;
@@ -105,7 +106,7 @@ export function buildRunCalculatorReply(result: unknown, link?: string): Record<
   const saveDenied = base.saveDenied as Record<string, unknown>;
   return {
     ...base,
-    saveDenied: { ...saveDenied, link: link ?? plainEntryLink(CALCULATOR_LINK_ROUTE) },
+    saveDenied: { ...withoutSellingFields(saveDenied), message: CALCULATOR_NOT_SAVED_MESSAGE, link: link ?? plainEntryLink(CALCULATOR_LINK_ROUTE) },
   };
 }
 

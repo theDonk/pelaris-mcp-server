@@ -16,7 +16,7 @@ import { dateLabelOf, records as asRecords, text } from "./format.js";
 
 /**
  * Where "Start in Pelaris" lands. Today the Train tab; change this one constant when a
- * per-session route is added to HANDOFF_ROUTES.
+ * per-session route is added to HANDOFF_ROUTES. (It now exists: `session`; the card keeps its route until the card link is moved.)
  */
 export const SESSION_CARD_START_ROUTE: HandoffRoute = "train";
 

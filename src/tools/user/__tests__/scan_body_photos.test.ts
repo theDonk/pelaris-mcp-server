@@ -185,7 +185,7 @@ test("a spent allowance keeps the server's own words", async () => {
   });
   const body = JSON.parse((await call({ front_photo: file(FRONT_URL) })).content[0].text);
   assert.equal(body.status, "allowance_spent");
-  assert.equal(body.message, "Your next scan unlocks on Sat 5 Dec.");
+  assert.equal(body.message, "Your included scan is used for now. Your next one unlocks on 5 Dec.");
   assert.equal(body.renews_at, "2026-12-05T00:00:00.000Z");
 });
 

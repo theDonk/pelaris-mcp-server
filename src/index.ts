@@ -224,6 +224,9 @@ app.post("/mcp", timedStep("auth", verifyBearerToken), timedStep("rate_limit", r
         "licensed professional. All coaching output is AI-generated. " +
         "Pelaris tools cover onboarding status, intake, training programs and sessions, " +
         "logging, goals, benchmarks and training calculators. " +
+        "For someone new to Pelaris, get_onboarding_status says where they are up to. When its " +
+        "next_step is complete_intake they have not done the intake yet: offer to do it with them " +
+        "in this conversation. " +
         "For intake, call get_intake_questions first, ask only the questions it lists as missing, " +
         "then save the answers with complete_intake using the keys and values it returned. " +
         "Earlier answers, including an intake started in the app, are kept. " +
