@@ -55,7 +55,7 @@ Connect to `https://api.pelaris.io/mcp`. It supports OAuth 2.0 with PKCE and Dyn
 | `send_feedback` | Submit coaching quality feedback |
 | `record_benchmark` | Record a benchmark value with history tracking |
 | `daily_check_in` | Log daily readiness, soreness, and sleep quality; the reply carries your coach's notes for today when there are any |
-| `manage_goals` | Create, update, or complete training goals |
+| `manage_goals` | Create, update, complete, or reopen training goals |
 | `manage_program` | Set a program aside: removes one you have not started, and points you to Pause, Stop and Remove in the app for the rest |
 | `scan_body_photos` | Body scan from photos added to the chat (adults only); photos are analysed and not stored, the scan is saved to the athlete's Pelaris history |
 | `run_calculator` | Run one of 20 sports science calculators, with sources; open to every athlete, and saved to benchmarks on plans that include saving |
